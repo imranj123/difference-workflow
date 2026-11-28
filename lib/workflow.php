@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 37) return;
+    if ($v >= 38) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -400,7 +400,10 @@ function migrate(): void {
     if (!$has('brands', 'tiktok_open_id')) db()->exec('ALTER TABLE brands ADD COLUMN tiktok_open_id VARCHAR(100) NULL');
     db()->exec("ALTER TABLE social_posts MODIFY target ENUM('fb','ig','tt') NOT NULL, MODIFY ig_id VARCHAR(100) NULL");
     if (!$has('social_posts', 'tt_options')) db()->exec('ALTER TABLE social_posts ADD COLUMN tt_options TEXT NULL');
-    set_setting('schema_version', '37');
+    // v38: "main person approves, others comment" — comment-only links
+    db()->exec("ALTER TABLE tasks MODIFY approval_rule ENUM('any','all','main') NULL");
+    if (!$has('approvals', 'role')) db()->exec("ALTER TABLE approvals ADD COLUMN role ENUM('approve','comment') NOT NULL DEFAULT 'approve'");
+    set_setting('schema_version', '38');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -421,7 +424,7 @@ function team_presence(): array {
 
 // One shared link per job version, for sending to the client's WhatsApp group. Each person picks their name.
 function group_token(array $t): ?string {
-    $live = "task_id = ? AND version = ? AND forwarded_from IS NULL AND status <> 'closed'";
+    $live = "task_id = ? AND version = ? AND forwarded_from IS NULL AND status <> 'closed' AND role = 'approve'";
     $g = val("SELECT group_token FROM approvals WHERE $live AND group_token IS NOT NULL LIMIT 1", [$t['id'], $t['version']]);
     if ($g) return (string)$g;
     if (!val("SELECT COUNT(*) FROM approvals WHERE $live", [$t['id'], $t['version']])) return null;
@@ -685,23 +688,29 @@ function do_action(array $t, array $u, string $act, array $in): string {
                 alert_role('manager', "Approved (internal): $title" . ((int)$t['is_print'] === 1 ? '. The designer is preparing the print file.' : ' is ready.') . " $link", $t['id']);
                 return (int)$t['is_print'] === 1 ? 'Approved. The designer has been asked for the print file.' : 'Approved. It is ready to use.';
             }
-            $rule = ($in['rule'] ?? '') === 'all' ? 'all' : 'any';
+            $rule = in_array($in['rule'] ?? '', ['all', 'main'], true) ? $in['rule'] : 'any';
+            $mainId = (int)($in['main_approver'] ?? 0);
             $ids = array_map('intval', (array)($in['approvers'] ?? []));
             $appr = $ids ? rows('SELECT * FROM approvers WHERE brand_id = ? AND active = 1 AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', array_merge([$t['brand_id']], $ids)) : [];
             if (!$appr) throw new RuntimeException('Pick at least one client approver. Add approvers to this brand in Settings.');
+            if ($rule === 'main' && !in_array($mainId, array_map(fn($x) => (int)$x['id'], $appr), true)) throw new RuntimeException('Pick who gives the final approval (they must be ticked above).');
             if (isset($in['caption'])) q('UPDATE tasks SET caption = ? WHERE id = ?', [trim((string)$in['caption']), $t['id']]);
             q('UPDATE tasks SET approval_rule = ? WHERE id = ?', [$rule, $t['id']]);
             q("UPDATE approvals SET status = 'closed' WHERE task_id = ? AND status = 'pending'", [$t['id']]);
             $brand = brand_get((int)$t['brand_id']);
             $sent = 0;
             foreach ($appr as $a) {
-                q('INSERT INTO approvals (task_id, version, approver_id, approver_name, approver_phone, token) VALUES (?, ?, ?, ?, ?, ?)', [$t['id'], $t['version'], $a['id'], $a['name'], $a['phone'], token(10)]);
+                $arole = $rule === 'main' && (int)$a['id'] !== $mainId ? 'comment' : 'approve';
+                q('INSERT INTO approvals (task_id, version, approver_id, approver_name, approver_phone, token, role) VALUES (?, ?, ?, ?, ?, ?, ?)', [$t['id'], $t['version'], $a['id'], $a['name'], $a['phone'], token(10), $arole]);
                 $ap = row('SELECT * FROM approvals WHERE id = ?', [db()->lastInsertId()]);
                 if (!empty($in['send_wa']) && send_approval_link($ap, $t, $brand)) { $sent++; mark_link_sent((int)$ap['id'], $u, 'auto'); }
             }
+            // An open comment link anyone can use (they type their name). Only with "main person approves".
+            if ($rule === 'main') q("INSERT INTO approvals (task_id, version, approver_id, approver_name, approver_phone, token, role) VALUES (?, ?, NULL, 'Anyone with the link', NULL, ?, 'comment')", [$t['id'], $t['version'], token(10)]);
             set_stage($t['id'], 'client');
             $names = implode(', ', array_column($appr, 'name'));
-            log_event($t['id'], $u, "approved internally and created client links for $names (" . ($rule === 'all' ? 'everyone must approve' : 'any one is enough') . ')');
+            $mainName = $rule === 'main' ? (string)(array_values(array_filter($appr, fn($x) => (int)$x['id'] === $mainId))[0]['name'] ?? '') : '';
+            log_event($t['id'], $u, "approved internally and created client links for $names (" . ($rule === 'main' ? "$mainName approves, the others comment" : ($rule === 'all' ? 'everyone must approve' : 'any one is enough')) . ')');
             alert_role('manager', "Approved: $title is ready for the client. Share the links: $link", $t['id']);
             return $sent ? "Approved. Links sent to $sent client" . ($sent > 1 ? 's' : '') . ' on WhatsApp.' : 'Approved. Copy the client links below and share them.';
 
@@ -971,7 +980,7 @@ function respond_approval(array $a, string $decision, string $comment, string $n
         q("UPDATE approvals SET status = 'approved', comment = ?, voice_file_id = ?, responded_at = NOW() WHERE id = ?", [$comment ?: null, $voiceId, $a['id']]);
         log_event((int)$t['id'], null, 'approved version ' . $t['version'] . ($comment ? ": $comment" : '') . ($voiceId ? ' (with a voice note)' : ''), 'log', $name, $voiceId);
         $all = version_approvals($t);
-        $left = array_filter($all, fn($x) => $x['status'] === 'pending' && !$x['forwarded_from']);
+        $left = array_filter($all, fn($x) => $x['status'] === 'pending' && !$x['forwarded_from'] && ($x['role'] ?? 'approve') === 'approve');
         if (task_rule($t) === 'any' || !$left) {
             q("UPDATE approvals SET status = 'closed' WHERE task_id = ? AND status = 'pending'", [$t['id']]);
             after_client_approval($t, $name);
@@ -993,6 +1002,22 @@ function respond_approval(array $a, string $decision, string $comment, string $n
     alert_user(user_get((int)$t['designer_id']), "Client changes on $title from $name: $what" . ($extra && $what !== 'drew on the design' ? ' (plus ' . implode(' and ', $extra) . ')' : '') . ". $link", (int)$t['id']);
     alert_role('manager', "$name asked for changes on $title. It's back with the designer.", (int)$t['id']);
     return 'changes';
+}
+
+// Someone with a comment-only link leaves a comment. It doesn't approve or reopen the job: the team and the main approver see it.
+function comment_on_approval(array $a, string $comment, string $name, ?int $voiceId = null, array $markIds = []): void {
+    $t = task_get((int)$a['task_id']);
+    if (!$t || $a['status'] !== 'pending' || $t['stage'] !== 'client' || (int)$a['version'] !== (int)$t['version']) throw new RuntimeException('This version is no longer open for comments.');
+    $name = $name !== '' ? mb_substr($name, 0, 120) : $a['approver_name'];
+    $title = '"' . short($t['title']) . '"';
+    $prev = trim((string)$a['comment']);
+    $line = $name . ': ' . ($comment !== '' ? $comment : ($voiceId ? 'voice note' : 'drew on the design'));
+    q('UPDATE approvals SET comment = ?, voice_file_id = COALESCE(?, voice_file_id), responded_at = NOW() WHERE id = ?', [mb_substr(($prev !== '' ? $prev . "\n" : '') . $line, 0, 4000), $voiceId, $a['id']]);
+    if ($comment !== '' || $voiceId) log_event((int)$t['id'], null, $comment !== '' ? $comment : 'Voice note', 'note', $name . ' (client, comment)', $voiceId);
+    log_markups((int)$t['id'], $markIds, $name . ' (client, comment)');
+    $msg = "$name commented on $title: " . mb_strimwidth($comment !== '' ? $comment : ($voiceId ? 'voice note' : 'drew on the design'), 0, 200, '…') . '. ' . url('task', ['id' => $t['id']]);
+    alert_role('manager', $msg, (int)$t['id']);
+    alert_role('admin', $msg, (int)$t['id']);
 }
 
 // A client's voice note: saved to Drive, or on this server if Drive isn't connected.

@@ -320,6 +320,12 @@ page_start($t['title'], 'board');
         <fieldset class="field"><legend>Approval rule</legend>
           <label class="check"><input type="radio" name="rule" value="any" <?= task_rule($t) === 'any' ? 'checked' : '' ?>> Any one approval is enough</label>
           <label class="check"><input type="radio" name="rule" value="all" <?= task_rule($t) === 'all' ? 'checked' : '' ?>> Everyone must approve</label>
+          <label class="check"><input type="radio" name="rule" value="main" <?= task_rule($t) === 'main' ? 'checked' : '' ?> data-rule-main> One person approves, the others only comment</label>
+          <div class="field main-pick" data-main-pick<?= task_rule($t) === 'main' ? '' : ' hidden' ?>>
+            <label for="main_approver">Who gives the final approval</label>
+            <select id="main_approver" name="main_approver"><?php foreach ($approvers as $a): ?><option value="<?= $a['id'] ?>"><?= h($a['name']) ?><?= $a['title'] ? ' (' . h($a['title']) . ')' : '' ?></option><?php endforeach; ?></select>
+            <p class="muted small">The others get a link to comment. You also get a comment link you can send to anyone else (they type their name). Comments come to the team and show to the person approving.</p>
+          </div>
         </fieldset>
         <div class="field"><label for="caption">Caption the client will see</label><textarea id="caption" name="caption" rows="3"><?= h($t['caption']) ?></textarea></div>
         <?php if (wa_enabled()): ?><label class="check"><input type="checkbox" name="send_wa" value="1" checked> Send the links to them on WhatsApp</label><?php endif; ?>
@@ -473,10 +479,10 @@ page_start($t['title'], 'board');
       </section>
     <?php endif; ?>
 
-    <?php if ($approvals): $rule = task_rule($t); $main = array_filter($approvals, fn($a) => !$a['forwarded_from']); $yes = count(array_filter($main, fn($a) => $a['status'] === 'approved')); $open = array_filter($main, fn($a) => $a['status'] !== 'closed'); $names = array_column($approvals, 'approver_name', 'id'); ?>
+    <?php if ($approvals): $rule = task_rule($t); $commentLinks = array_values(array_filter($approvals, fn($a) => ($a['role'] ?? 'approve') === 'comment')); $approvals = array_values(array_filter($approvals, fn($a) => ($a['role'] ?? 'approve') === 'approve')); $main = array_filter($approvals, fn($a) => !$a['forwarded_from']); $yes = count(array_filter($main, fn($a) => $a['status'] === 'approved')); $open = array_filter($main, fn($a) => $a['status'] !== 'closed'); $names = array_column($approvals, 'approver_name', 'id'); ?>
       <section class="card">
         <h2>Client approval · v<?= (int)$t['version'] ?></h2>
-        <p class="muted small"><?= $rule === 'all' ? 'Everyone must approve' : 'Any one approval is enough' ?> · <?= $yes ?> of <?= $rule === 'all' ? count($open) : 1 ?> approved</p>
+        <p class="muted small"><?= $rule === 'all' ? 'Everyone must approve' : ($rule === 'main' ? h((string)(array_values($main)[0]['approver_name'] ?? 'One person')) . ' approves, others comment' : 'Any one approval is enough') ?> · <?= $yes ?> of <?= $rule === 'all' ? count($open) : 1 ?> approved</p>
         <?php $pendMain = array_filter($main, fn($a) => $a['status'] === 'pending');
         if ($pendMain && $t['stage'] === 'client' && $role !== 'designer'):
           $gl = approval_link((string)group_token($t)); $unsent = array_filter($pendMain, fn($a) => !$a['sent_at']); $sentRow = $unsent ? null : array_values(array_filter($main, fn($a) => $a['sent_at']))[0] ?? null;
@@ -508,6 +514,19 @@ page_start($t['title'], 'board');
             </li>
           <?php endforeach; ?>
         </ul>
+        <?php if ($commentLinks): ?>
+          <div class="comment-links">
+            <span class="lbl"><?= icon('chat', 15) ?>Comments only</span>
+            <?php foreach ($commentLinks as $c): $cl = approval_link($c['token']); $open1 = $c['status'] === 'pending' && $t['stage'] === 'client'; ?>
+              <div class="cm-row"><div class="cm-top"><?= avatar($c['approver_id'] === null ? '+' : $c['approver_name'], 26) ?><b><?= h($c['approver_id'] === null ? 'Anyone you send it to' : $c['approver_name']) ?></b>
+                <span class="muted small"><?= $c['responded_at'] ? 'Commented ' . h(ago($c['responded_at'])) : ($c['opened_at'] ? 'Opened, no comment yet' : 'No comment yet') ?></span></div>
+                <?php if ($c['comment']): ?><p class="quote small"><?= nl2br(h((string)$c['comment'])) ?></p><?php endif; ?>
+                <?php if ($open1 && $role !== 'designer'): ?><div class="link-row"><input readonly value="<?= h($cl) ?>" aria-label="Comment link for <?= h($c['approver_name']) ?>"><button type="button" class="btn sm" data-copy="<?= h($cl) ?>"><?= icon('link', 14) ?>Copy</button>
+                  <a class="btn sm wa" target="_blank" rel="noopener" href="<?= h('https://wa.me/' . (wa_phone($c['approver_phone']) ?? '') . '?text=' . rawurlencode(($c['approver_id'] === null ? 'Hi' : 'Hi ' . $c['approver_name']) . ', can you take a look at "' . $t['title'] . '" and leave your comments here: ' . $cl)) ?>">WhatsApp</a></div><?php endif; ?>
+              </div>
+            <?php endforeach; ?>
+          </div>
+        <?php endif; ?>
         <?php if ($t['stage'] === 'client' && in_array($role, ['admin', 'manager'], true)): ?>
           <form method="post" class="actions"><?= csrf_field() ?>
             <?php if (wa_enabled()): ?><?= $act('remind', 'Send reminder', '') ?><?php endif; ?>

@@ -1669,3 +1669,21 @@ details.fold[open]>summary{margin-bottom:12px}
 .ai-open{font-weight:700;font-size:13.5px}
 .ai-or{margin:6px auto 8px}
 @media (prefers-reduced-motion:reduce){.ai-dots i{animation:none}}
+
+/* Comment-only links and two-step approve (update 68) */
+.main-pick{margin:6px 0 4px 28px;padding:10px 12px;border-left:3px solid var(--pri-line);background:var(--pri-soft);border-radius:0 10px 10px 0}
+.main-pick select{max-width:320px}
+.comment-links{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:10px}
+.comment-links .lbl{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.cm-row{display:grid;gap:6px}
+.cm-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cl-role{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;font-size:14px;margin:0 0 14px}
+.cl-role svg{flex:none;margin-top:1px}
+.cl-comments{display:grid;gap:6px}
+.cl-comments p{margin:0;padding:8px 10px;background:var(--bg);border-radius:8px;font-size:14px}
+.approve-panel>summary{list-style:none;width:100%}
+.approve-panel>summary::-webkit-details-marker{display:none}
+.approve-panel[open]>summary{display:none}
+.approve-confirm{border:2px solid var(--good);border-radius:14px;padding:14px;background:var(--good-soft);display:grid;gap:12px;margin-bottom:10px}
+.approve-confirm p{margin:0;font-size:15px;text-align:center}
+.approve-acts{display:grid;gap:8px}

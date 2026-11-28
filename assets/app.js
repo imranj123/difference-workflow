@@ -745,3 +745,12 @@
     d.addEventListener('toggle', function () { try { localStorage.setItem(k, d.open ? '1' : '0'); } catch (e) {} });
   });
 })();
+
+// Review panel: "one person approves, the others comment" shows who approves
+(function () {
+  var pick = document.querySelector('[data-main-pick]');
+  if (!pick) return;
+  document.querySelectorAll('input[name="rule"]').forEach(function (r) {
+    r.addEventListener('change', function () { pick.hidden = !document.querySelector('[data-rule-main]').checked; });
+  });
+})();

@@ -59,7 +59,7 @@ $err = '';
 if (!$a || !$t) $state = 'missing';
 
 // Can this person still ask for changes after approving? (until a newer version exists)
-$canLate = $state === 'open' && in_array($t['stage'], ['ready', 'printfile', 'posted'], true) && (int)$a['version'] === (int)$t['version']
+$canLate = $state === 'open' && ($a['role'] ?? 'approve') === 'approve' && in_array($t['stage'], ['ready', 'printfile', 'posted'], true) && (int)$a['version'] === (int)$t['version']
     && ($a['status'] === 'approved' || ($a['status'] === 'closed' && (bool)val("SELECT id FROM approvals WHERE task_id = ? AND version = ? AND status = 'approved'", [$t['id'], $a['version']])));
 
 if ($canLate && is_post() && post('decision') === 'late') {
@@ -91,7 +91,30 @@ if ($state === 'open' && is_post() && post('decision') === 'forward') {
     }
 }
 
-if ($state === 'open' && is_post() && !in_array(post('decision'), ['late', 'forward'], true)) {
+// Comment-only link: leave a comment (as often as you like). The main person approves.
+$isComment = $a && ($a['role'] ?? 'approve') === 'comment';
+if ($state === 'open' && $isComment && is_post() && post('decision') === 'comment') {
+    check_csrf();
+    $comment = mb_substr(post('comment'), 0, 2000);
+    $hasVoice = isset($_FILES['voice']) && ($_FILES['voice']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+    $hasMark = !empty($_FILES['markup']['name'][0] ?? null);
+    $who = mb_substr(post('name'), 0, 120);
+    if ($a['approver_id'] === null && $who === '') $err = 'Please type your name, so the team knows who commented.';
+    elseif ($comment === '' && !$hasVoice && !$hasMark) $err = 'Type a comment, record a voice note, or draw on the design.';
+    else {
+        try {
+            $who = $who ?: $a['approver_name'];
+            $voiceId = $hasVoice ? store_voice($t, $a, $_FILES['voice'], $who) : null;
+            $markIds = $hasMark ? store_markups($t, $a, $who) : [];
+            comment_on_approval($a, $comment, $who, $voiceId, $markIds);
+            redirect(approval_link($tok) . (str_contains(approval_link($tok), '?') ? '&' : '?') . 'commented=1');
+        } catch (Throwable $e) {
+            error_log('[workflow comment] ' . $e->getMessage());
+            $err = $e instanceof RuntimeException ? $e->getMessage() : 'Something went wrong. Please try again.';
+        }
+    }
+}
+if ($state === 'open' && !$isComment && is_post() && !in_array(post('decision'), ['late', 'forward', 'comment'], true)) {
     check_csrf();
     $decision = post('decision') === 'approve' ? 'approve' : 'changes';
     $comment = mb_substr(post('comment'), 0, 2000);
@@ -121,7 +144,7 @@ if ($state === 'open') {
 $r = '';
 if ($state === 'answered') $r = $a['status'] === 'approved' ? ($t['stage'] === 'client' && (int)$t['version'] === (int)$a['version'] ? 'partial' : 'done') : ($a['status'] === 'changes' ? 'changes' : '');
 $files = $t ? rows("SELECT * FROM task_files WHERE task_id = ? AND version = ? AND kind = 'art' ORDER BY COALESCE(sort, id), id", [$t['id'], $a['version']]) : [];
-$others = $t ? array_values(array_filter(version_approvals($t, (int)$a['version']), fn($x) => (int)$x['id'] !== (int)$a['id'] && $x['status'] !== 'closed' && !$x['forwarded_from'])) : [];
+$others = $t ? array_values(array_filter(version_approvals($t, (int)$a['version']), fn($x) => (int)$x['id'] !== (int)$a['id'] && ($x['role'] ?? 'approve') === 'approve' && $x['status'] !== 'closed' && !$x['forwarded_from'])) : [];
 $myForwards = ($t && !$a['forwarded_from']) ? rows('SELECT * FROM approvals WHERE forwarded_from = ? ORDER BY id', [$a['id']]) : [];
 $fromWho = ($t && $a['forwarded_from']) ? val('SELECT approver_name FROM approvals WHERE id = ?', [$a['forwarded_from']]) : null;
 if ($fromWho && $state === 'open') $others = array_values(array_filter($others, fn($x) => (int)$x['id'] !== (int)$a['forwarded_from']));
@@ -234,16 +257,42 @@ header('Referrer-Policy: no-referrer');
   <?php elseif ($myForwards): ?>
     <div class="cl-others"><?php foreach ($myForwards as $x): ?><div>Sent to <b><?= h($x['approver_name']) ?></b>: <span class="st-<?= h($x['status']) ?>"><?= ['pending' => $x['opened_at'] ? 'opened, no answer yet' : 'waiting', 'approved' => 'approved', 'changes' => 'asked for changes', 'closed' => 'no longer needed'][$x['status']] ?></span></div><?php endforeach; ?></div>
   <?php endif; ?>
-  <?php if ($others): ?>
+  <?php if ($others && !$isComment): ?>
     <div class="cl-others"><?php foreach ($others as $o): ?><div><?= avatar($o['approver_name'], 24) ?> <?= h($o['approver_name']) ?>: <b class="st-<?= h($o['status']) ?>"><?= $o['status'] === 'approved' ? 'approved' : 'waiting' ?></b></div><?php endforeach; ?>
-      <small><?= $rule === 'all' ? 'Everyone listed needs to approve.' : 'One approval is enough.' ?></small></div>
+      <small><?= $rule === 'all' ? 'Everyone listed needs to approve.' : ($rule === 'main' ? 'Others can comment. The final approval is yours.' : 'One approval is enough.') ?></small></div>
+  <?php endif; ?>
+  <?php $mainAp = $t ? row("SELECT approver_name FROM approvals WHERE task_id = ? AND version = ? AND role = 'approve' AND forwarded_from IS NULL AND status <> 'closed' ORDER BY id LIMIT 1", [$t['id'], $a['version']]) : null;
+  $otherComments = (!$isComment && $t && $rule === 'main') ? rows("SELECT approver_name, comment FROM approvals WHERE task_id = ? AND version = ? AND role = 'comment' AND comment IS NOT NULL ORDER BY responded_at", [$t['id'], $a['version']]) : []; ?>
+  <?php if ($isComment): ?>
+  <?php if (isset($_GET['commented'])): ?><div class="flash ok" role="status">Thank you, your comment went to the team<?= $mainAp ? ' and ' . h($mainAp['approver_name']) . ' will see it' : '' ?>. You can add more below.</div><?php endif; ?>
+  <form method="post" class="cl-form" enctype="multipart/form-data" id="clForm">
+    <?= csrf_field() ?>
+    <?php if ($err): ?><div class="flash err" role="alert"><?= h($err) ?></div><?php endif; ?>
+    <p class="cl-role"><?= icon('chat', 18) ?><span>You're asked for your <b>comments</b>.<?= $mainAp ? ' The final approval is with <b>' . h($mainAp['approver_name']) . '</b>.' : '' ?></span></p>
+    <div class="field"><label for="name">Your name</label><input id="name" name="name" value="<?= h(post('name') ?: ($a['approver_id'] === null ? '' : $a['approver_name'])) ?>" autocomplete="name"<?= $a['approver_id'] === null ? ' required' : '' ?>></div>
+    <div class="field"><label for="comment">Your comments</label><textarea id="comment" name="comment" rows="4" placeholder="What do you think? Anything to change?"><?= h(post('comment')) ?></textarea></div>
+    <?= $voiceBlock ?>
+    <?= $markBlock ?>
+    <button class="btn pri big" name="decision" value="comment"><?= icon('send', 18) ?>Send comment</button>
+    <p class="muted small center" id="vSending" hidden>Sending…</p>
+    <p class="muted small center">Your comment goes to the team. It doesn't approve the design.</p>
+  </form>
+  <?php else: ?>
+  <?php if ($otherComments): ?>
+    <div class="cl-others cl-comments"><b>Comments from others</b><?php foreach ($otherComments as $oc): ?><p><?= nl2br(h((string)$oc['comment'])) ?></p><?php endforeach; ?></div>
   <?php endif; ?>
   <form method="post" class="cl-form" enctype="multipart/form-data" id="clForm">
     <?= csrf_field() ?>
     <?php if ($err): ?><div class="flash err" role="alert"><?= h($err) ?></div><?php endif; ?>
     <div class="field"><label for="name">Your name</label><input id="name" name="name" value="<?= h(post('name') ?: $a['approver_name']) ?>" autocomplete="name"></div>
     <p class="choose">Choose one:</p>
-    <button class="btn ok big" name="decision" value="approve" id="btnApprove"><?= icon('ok', 20) ?>Approve as it is</button>
+    <details class="approve-panel" id="approvePanel">
+      <summary class="btn ok big"><?= icon('ok', 20) ?>Approve as it is</summary>
+      <div class="approve-confirm" role="group" aria-label="Confirm approval">
+        <p><b>Approve version <?= (int)$a['version'] ?> as it is?</b><br><span class="muted small">The team will go ahead and <?= $t && (int)$t['is_print'] === 1 ? 'prepare it for print' : 'schedule it' ?>.</span></p>
+        <div class="approve-acts"><button class="btn ok big" name="decision" value="approve" id="btnApprove"><?= icon('ok', 20) ?>Yes, approve it</button><button type="button" class="btn big" data-approve-cancel>Not yet</button></div>
+      </div>
+    </details>
     <details class="changes-panel" id="changesPanel"<?= $err && post('decision') === 'changes' ? ' open' : '' ?>>
       <summary class="btn big"><?= icon('edit', 18) ?>Request changes</summary>
       <div class="changes-body">
@@ -256,7 +305,8 @@ header('Referrer-Policy: no-referrer');
     <p class="muted small center" id="vSending" hidden>Sending…</p>
     <p class="muted small center">Your reply goes straight to the team. This link is for version <?= (int)$a['version'] ?> only.</p>
   </form>
-  <?php if (!$a['forwarded_from']): ?>
+  <?php endif; ?>
+  <?php if (!$a['forwarded_from'] && !$isComment): ?>
     <details class="cl-late">
       <summary class="btn big"><?= icon('users', 18) ?>Send to someone else to approve</summary>
       <form method="post" class="cl-form">
@@ -382,6 +432,12 @@ header('Referrer-Policy: no-referrer');
       alert('You added changes. Tap "Send changes" to send them, or clear them to approve as it is.');
     }
   });
+  const ap = $('approvePanel'), cp = $('changesPanel');
+  if (ap) {
+    form.querySelector('[data-approve-cancel]').addEventListener('click', () => { ap.open = false; });
+    ap.addEventListener('toggle', () => { if (ap.open && cp) cp.open = false; if (ap.open) $('btnApprove').focus(); });
+    if (cp) cp.addEventListener('toggle', () => { if (cp.open) ap.open = false; });
+  }
   form.addEventListener('submit', async (e) => {
     if (!blob && !marks.length) return; // normal submit (typed text or picked file)
     if (e.submitter && e.submitter.value === 'approve') return;

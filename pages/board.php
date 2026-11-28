@@ -14,7 +14,7 @@ if ($filter === 'late') $where[] = "(t.due_date < CURDATE() OR (t.due_date = CUR
 $where[] = "(t.stage <> 'posted' OR t.posted_at > DATE_SUB(NOW(), INTERVAL " . ARCHIVE_DAYS . " DAY))";
 $tasks = rows('SELECT t.*, b.name brand_name, b.color brand_color, b.approval_rule brand_rule, d.name designer_name,
     (SELECT COUNT(*) FROM approvals a WHERE a.task_id = t.id AND a.version = t.version AND a.status = \'approved\' AND a.forwarded_from IS NULL) appr_yes,
-    (SELECT COUNT(*) FROM approvals a WHERE a.task_id = t.id AND a.version = t.version AND a.status IN (\'approved\',\'pending\') AND a.forwarded_from IS NULL) appr_all
+    (SELECT COUNT(*) FROM approvals a WHERE a.task_id = t.id AND a.version = t.version AND a.status IN (\'approved\',\'pending\') AND a.forwarded_from IS NULL AND a.role = \'approve\') appr_all
     FROM tasks t JOIN brands b ON b.id = t.brand_id LEFT JOIN users d ON d.id = t.designer_id
     WHERE ' . implode(' AND ', $where) . ' ORDER BY t.urgent DESC, (t.due_date IS NULL), t.due_date, t.id', $args);
 
