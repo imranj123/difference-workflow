@@ -164,6 +164,24 @@ try {
             }
             out(['ok' => true, 'stickers' => array_map(fn($s) => sticker_json($s, $u), custom_stickers())]);
         }
+        case 'ai_request': {
+            if (!in_array($u['role'], ['admin', 'manager'], true)) out(['error' => 'Only the account lead and managers can create jobs.'], 403);
+            @set_time_limit(180);
+            $imgs = [];
+            foreach ((array)($_FILES['images']['tmp_name'] ?? []) as $i => $tmp) {
+                if (($_FILES['images']['error'][$i] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file($tmp)) continue;
+                $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+                if (!in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true)) continue;
+                if (filesize($tmp) > 4.5 * 1048576) out(['error' => 'A screenshot is too big (over 4.5 MB). Crop it or take a smaller one.'], 400);
+                $imgs[] = ['mime' => $mime, 'data' => (string)file_get_contents($tmp)];
+            }
+            $text = mb_substr(trim((string)($_POST['text'] ?? '')), 0, 12000);
+            $res = ai_read_request($text, $imgs, (int)($_POST['brand_id'] ?? 0));
+            if (!$res['jobs']) out(['question' => $res['question'] ?: 'I couldn\'t find any work to create in that message. Add a bit more detail and try again.', 'jobs' => []]);
+            $made = ai_make_jobs($u, $res['jobs'], $text);
+            if (!$made) out(['question' => 'I couldn\'t match that to an active brand. Pick the brand and try again.', 'jobs' => []]);
+            out(['jobs' => $made]);
+        }
         case 'notice_seen': {
             q('UPDATE notices SET seen_at = NOW() WHERE user_id = ? AND seen_at IS NULL' . (($_POST['id'] ?? '') === 'all' ? '' : ' AND id = ' . (int)($_POST['id'] ?? 0)), [$u['id']]);
             out(['ok' => true]);

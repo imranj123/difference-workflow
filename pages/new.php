@@ -47,6 +47,25 @@ page_start('New request', 'board');
 <?php if (false): ?>
   <div class="card narrow"><p>Add a brand first in <a href="<?= h(url('settings', ['tab' => 'brands'])) ?>">Settings</a>.</p></div>
 <?php else: ?>
+<?php if (ai_configured() && !$msg): $aiBrands = rows('SELECT id, name FROM brands WHERE active = 1 ORDER BY is_internal, name'); ?>
+<section class="card narrow ai-card" data-ai aria-labelledby="aiH">
+  <div class="ai-head"><span class="ai-ico" aria-hidden="true"><?= icon('spark', 20) ?></span>
+    <div><h2 id="aiH">Paste the client's message</h2><p class="muted small">Claude reads it, writes the brief and creates the job. It comes to <?= $u['role'] === 'admin' ? 'you' : 'the account lead' ?> for brief approval, like any request.</p></div></div>
+  <label class="sr" for="ai_text">Client's message</label>
+  <textarea id="ai_text" rows="6" placeholder="Paste the WhatsApp or email message here. You can also paste screenshots (Ctrl+V) or drop them here."></textarea>
+  <div class="shot-thumbs ai-shots" data-ai-shots></div>
+  <div class="ai-row">
+    <label class="ai-brand"><span class="sr">Brand</span><select data-ai-brand><option value="">Brand: let Claude work it out</option><?php foreach ($aiBrands as $b): ?><option value="<?= (int)$b['id'] ?>"<?= (int)get('brand') === (int)$b['id'] ? ' selected' : '' ?>><?= h($b['name']) ?></option><?php endforeach; ?></select></label>
+    <label class="btn sm ai-add"><?= icon('clip', 16) ?>Add screenshot<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple class="sr" data-ai-file></label>
+    <span class="grow"></span>
+    <button type="button" class="btn pri" data-ai-go><?= icon('send', 16) ?>Create the job</button>
+  </div>
+  <div class="ai-out" data-ai-out aria-live="polite"></div>
+</section>
+<p class="narrow ai-or muted small">Or fill it in yourself:</p>
+<?php elseif ($u['role'] === 'admin' && !ai_configured()): ?>
+<p class="narrow muted small">Tip: connect Claude in <a href="<?= h(url('settings', ['tab' => 'integrations'])) ?>#ai">Settings › App connectors</a> to create jobs by pasting a client's message.</p>
+<?php endif; ?>
 <form method="post" class="card narrow form" enctype="multipart/form-data" data-new-request>
   <?= csrf_field() ?>
   <?php if ($msg): ?><input type="hidden" name="msg" value="<?= (int)$msg['id'] ?>"><div class="quote"><b><?= h($msg['author']) ?> wrote in chat:</b> <?= h($msg['body']) ?></div><?php endif; ?>

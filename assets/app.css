@@ -1638,3 +1638,34 @@ details.fold[open]>summary{margin-bottom:12px}
 @keyframes upShine{from{background-position:-60px 0}to{background-position:300px 0}}
 @keyframes upSlide{from{left:0}to{left:65%}}
 @media (prefers-reduced-motion:reduce){.up-track i,.up-track i::after{animation:none!important;transition:none}}
+
+/* AI request reader (update 67) */
+.ai-card{border-color:#FED7AA;box-shadow:0 0 0 3px #FFF7ED,var(--shadow-1);margin-bottom:10px}
+.ai-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.ai-head h2{margin:0 0 2px;font-size:17px}
+.ai-head p{margin:0}
+.ai-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,#FB923C,#C2410C);color:#fff}
+.ai-card textarea{min-height:130px;font-size:15px;line-height:1.5}
+.ai-card textarea.over{border-color:var(--hot);box-shadow:0 0 0 3px rgba(194,65,12,.15)}
+.ai-shots{margin-top:8px}
+.ai-shots:empty{display:none}
+.ai-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.ai-brand select{min-height:40px;padding:6px 10px;font-size:14px;width:auto;max-width:260px}
+.ai-add{cursor:pointer}
+.ai-out:empty{display:none}
+.ai-out{margin-top:14px;display:grid;gap:10px}
+.ai-wait{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;background:var(--hot-soft);color:#9A3412;font-size:14px}
+.ai-dots{display:inline-flex;gap:4px}
+.ai-dots i{width:7px;height:7px;border-radius:50%;background:var(--hot);animation:aiDot 1s ease-in-out infinite}
+.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes aiDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-3px)}}
+.ai-done{margin:0;font-weight:700;color:var(--good)}
+.ai-q{margin:0;padding:10px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.ai-job{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-left:4px solid var(--pri);border-radius:12px;background:var(--surface)}
+.ai-job-top{display:flex;align-items:center;gap:8px}
+.ai-job-top b{font-size:15px}
+.ai-job-meta{font-size:12.5px;color:var(--muted)}
+.ai-job p{margin:2px 0;font-size:13.5px;color:var(--ink2)}
+.ai-open{font-weight:700;font-size:13.5px}
+.ai-or{margin:6px auto 8px}
+@media (prefers-reduced-motion:reduce){.ai-dots i{animation:none}}

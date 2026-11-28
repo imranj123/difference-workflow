@@ -474,6 +474,20 @@ page_start('Settings', 'settings');
       </div>
     </section>
 
+    <section class="card pc" id="ai">
+      <div class="pc-head"><?= $ctile(icon('spark', 18), '#C2410C') ?><div class="grow"><h2>AI request reader</h2><p class="muted small">Paste a client's message on New request: Claude creates the job and sends it for brief approval.</p></div>
+        <?= ai_configured() ? $stat('ok', 'On') : $stat('off', 'Not set up') ?></div>
+      <div class="pc-sec">
+      <?php if (ai_configured()): ?>
+        <p class="small">Using <code><?= h(ai_model()) ?></code>. Managers and you see a "Paste the client's message" box at the top of New request.</p>
+      <?php else: ?>
+        <p class="small">Create an API key at <b>console.anthropic.com</b> › API keys (add some credit under Billing first), then add this line to <code>config.php</code>:</p>
+        <pre class="code-box">'anthropic_api_key' => 'YOUR API KEY',</pre>
+        <p class="muted small">Type the key into config.php yourself. Don't send it in chat or email.</p>
+      <?php endif; ?>
+      </div>
+    </section>
+
     <section class="card pc" id="clientchat">
       <?php $ccOn = client_chat_on(); ?>
       <div class="pc-head"><?= $ctile(icon('chat', 18), '#64748B') ?><div class="grow"><h2>Client chat</h2><p class="muted small">Chat between the team and client logins, per brand.</p></div>
