@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><title>Let's go</title>
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".22"/></filter></defs>
+<g filter="url(#s)" transform="rotate(-4 120 120)"><rect x="18" y="22" width="204" height="196" rx="46" fill="#fff"/><rect x="28" y="32" width="184" height="176" rx="38" fill="#EA580C"/></g>
+<g transform="rotate(-4 120 120)"><path d="M120 58 C134 70 134 94 128 102 H112 C106 94 106 70 120 58 Z" fill="#FFFFFF"/><circle cx="120" cy="80" r="5" fill="#EA580C"/><path d="M114 106 L120 118 L126 106 Z" fill="#FFFFFF"/><text x="120" y="170" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="34" fill="#fff" stroke="#EA580C" stroke-width="1">Let's go</text></g></svg>

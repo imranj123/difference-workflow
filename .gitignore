@@ -1,0 +1,5 @@
+config.php
+storage/*
+!storage/.htaccess
+*.zip
+.DS_Store

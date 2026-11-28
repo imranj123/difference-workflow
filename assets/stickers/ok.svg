@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240"><title>OK</title>
+<defs><filter id="s" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000" flood-opacity=".22"/></filter></defs>
+<g filter="url(#s)" transform="rotate(4 120 120)"><rect x="18" y="22" width="204" height="196" rx="46" fill="#fff"/><rect x="28" y="32" width="184" height="176" rx="38" fill="#22C55E"/></g>
+<g transform="rotate(4 120 120)"><path d="M98 86 h10 v26 h-10 z M112 86 l10 -24 c8 0 10 6 8 14 l-2 6 h14 c6 0 8 6 6 10 l-6 18 c-1 4 -4 6 -8 6 h-22 z" fill="#FFFFFF"/><text x="120" y="170" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="34" fill="#fff" stroke="#22C55E" stroke-width="1">OK</text></g></svg>
