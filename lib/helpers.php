@@ -95,7 +95,9 @@ function after_response(callable $fn): void {
             if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
             elseif (function_exists('litespeed_finish_request')) litespeed_finish_request();
             ignore_user_abort(true); @set_time_limit(300);
+            $t0 = microtime(true);
             foreach ($GLOBALS['dw_after'] as $f) { try { $f(); } catch (Throwable $e) { error_log('[after] ' . $e->getMessage()); } }
+            if (microtime(true) - $t0 > 4) @file_put_contents(APP_ROOT . '/storage/slow.log', json_encode(['at' => date('Y-m-d H:i:s'), 'secs' => round(microtime(true) - $t0, 1), 'page' => 'background work after ' . mb_substr((string)($_SERVER['REQUEST_URI'] ?? ''), 0, 120), 'do' => (string)($_POST['do'] ?? ''), 'early_finish' => function_exists('fastcgi_finish_request') || function_exists('litespeed_finish_request')], JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX);
         });
     }
     $GLOBALS['dw_after'][] = $fn;

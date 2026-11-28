@@ -489,6 +489,16 @@ page_start('Settings', 'settings');
       </div>
     </section>
 
+    <?php $slow = is_file(APP_ROOT . '/storage/slow.log') ? array_reverse(array_slice(file(APP_ROOT . '/storage/slow.log', FILE_IGNORE_NEW_LINES) ?: [], -15)) : []; ?>
+    <section class="card pc" id="slow">
+      <div class="pc-head"><?= $ctile(icon('event', 18), '#B91C1C') ?><div class="grow"><h2>Slow pages</h2><p class="muted small">Pages that took over 6 seconds, and what they were waiting for. Send me a screenshot if the app hangs.</p></div>
+        <?= $slow ? $stat('warn', count($slow) . ' recent') : $stat('ok', 'None') ?></div>
+      <?php if ($slow): ?><ul class="acc-rows slow-list"><?php foreach ($slow as $ln): $x = json_decode($ln, true); if (!$x) continue; ?>
+        <li><span class="grow"><b><?= h((string)$x['secs']) ?> s</b> · <?= h(date('j M, g:i a', strtotime((string)$x['at']))) ?><?= !empty($x['do']) ? ' · ' . h((string)$x['do']) : '' ?>
+          <span class="muted small"><?= h((string)$x['page']) ?><?= isset($x['session_wait']) && $x['session_wait'] >= 1 ? ' · waited ' . h((string)$x['session_wait']) . ' s for the login' : '' ?><?= !empty($x['calls']) ? ' · ' . h(implode(', ', (array)$x['calls'])) : '' ?><?= isset($x['early_finish']) && !$x['early_finish'] ? ' · server can\'t finish early' : '' ?></span></span></li>
+      <?php endforeach; ?></ul><?php else: ?><div class="pc-sec"><p class="muted small">Nothing slow recorded.</p></div><?php endif; ?>
+    </section>
+
     <section class="card pc" id="clientchat">
       <?php $ccOn = client_chat_on(); ?>
       <div class="pc-head"><?= $ctile(icon('chat', 18), '#64748B') ?><div class="grow"><h2>Client chat</h2><p class="muted small">Chat between the team and client logins, per brand.</p></div>

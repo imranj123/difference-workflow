@@ -39,9 +39,11 @@ function http_call(string $method, string $url, array $headers = [], $body = nul
         },
     ]);
     if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+    $t0 = microtime(true);
     $out = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
+    $GLOBALS['dw_http'][] = [$method . ' ' . (parse_url($url, PHP_URL_HOST) ?: '?') . preg_replace('#\?.*$#', '', (string)parse_url($url, PHP_URL_PATH)), microtime(true) - $t0, $err ? mb_substr($err, 0, 80) : ($code >= 400 ? 'HTTP ' . $code : '')];
     curl_close($ch);
     return ['code' => $code, 'body' => $out === false ? '' : $out, 'json' => json_decode((string)$out, true), 'headers' => $respHeaders, 'error' => $err];
 }
@@ -71,7 +73,7 @@ function drive_token(): string {
     $r = http_call('POST', 'https://oauth2.googleapis.com/token', ['Content-Type: application/x-www-form-urlencoded'], http_build_query([
         'client_id' => cfg('google_client_id'), 'client_secret' => cfg('google_client_secret'),
         'refresh_token' => $rt, 'grant_type' => 'refresh_token',
-    ]));
+    ]), false, 20);
     if ($r['code'] !== 200) throw new RuntimeException('Google Drive sign-in expired. An admin needs to reconnect Drive in Settings.');
     set_setting('google_access_token', $r['json']['access_token']);
     set_setting('google_token_expires', (string)(time() + (int)$r['json']['expires_in'] - 60));
@@ -262,8 +264,13 @@ function drive_stream(string $fileId, string $mime, string $name): void {
             echo $data; flush(); return strlen($data);
         },
         CURLOPT_TIMEOUT => 300,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        // Give up on a stalled download (under 1 KB/s for 20 s) instead of holding a server slot for minutes
+        CURLOPT_LOW_SPEED_LIMIT => 1024, CURLOPT_LOW_SPEED_TIME => 20,
     ]);
+    $t0 = microtime(true);
     curl_exec($ch);
+    $GLOBALS['dw_http'][] = ['GET Drive file', microtime(true) - $t0, curl_error($ch) ? mb_substr(curl_error($ch), 0, 80) : ''];
     curl_close($ch);
 }
 
