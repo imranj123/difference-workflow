@@ -7,7 +7,7 @@ const SHARE_DAYS = [7 => '1 week', 30 => '1 month', 90 => '3 months', 365 => '1 
 
 function share_link(array $s): string {
     $base = rtrim((string)cfg('app_url'), '/');
-    return cfg('pretty_links', true) ? "$base/f/{$s['token']}" : "$base/share.php?t={$s['token']}";
+    return "$base/share.php?t={$s['token']}"; // works on every host, no rewrite rule needed
 }
 function share_get(int $id): ?array {
     return row('SELECT s.*, b.name brand_name, b.color brand_color, u.name creator, r.name internal_name FROM file_shares s LEFT JOIN brands b ON b.id = s.brand_id
