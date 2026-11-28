@@ -1687,3 +1687,32 @@ details.fold[open]>summary{margin-bottom:12px}
 .approve-confirm{border:2px solid var(--good);border-radius:14px;padding:14px;background:var(--good-soft);display:grid;gap:12px;margin-bottom:10px}
 .approve-confirm p{margin:0;font-size:15px;text-align:center}
 .approve-acts{display:grid;gap:8px}
+
+/* Send & request files (update 69) */
+.sh-ext{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:9px;background:var(--pri-soft);color:var(--pri-d);font-size:10.5px;font-weight:800;letter-spacing:.02em}
+.sh-ext.lnk{background:#EFF6FF;color:#1D4ED8}
+.sh-kind{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px;background:var(--pri-soft);color:var(--pri-d)}
+.sh-kind.request{background:var(--hot-soft);color:var(--hot)}
+.sh-codebox{display:flex;align-items:center;gap:12px;margin:12px 0 6px;padding:10px 14px;border:1px dashed var(--line2);border-radius:12px;background:var(--bg)}
+.sh-codebox span{font-size:13px;color:var(--muted)}
+.sh-codebox b{flex:1;font-size:22px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.sh-send .btn.wa{margin-top:10px;width:100%}
+.sh-stats{color:var(--muted);background:var(--bg)}
+.sh-new .use-pick{margin-bottom:4px}
+.sh-empty{text-align:center}
+.sh-empty .actions{justify-content:center}
+.sh-reply p{margin:6px 0 0}
+/* Public page */
+.sh-gate{max-width:420px;margin:30px auto;text-align:center;display:grid;gap:12px;justify-items:center}
+.sh-gate h1{font-size:22px;margin:0}
+.sh-gate p{margin:0}
+.sh-lock{display:grid;place-items:center;width:56px;height:56px;border-radius:16px;background:var(--pri-soft);color:var(--pri)}
+.sh-code{max-width:220px;text-align:center;font-size:28px;letter-spacing:.3em;font-weight:700;font-variant-numeric:tabular-nums}
+.sh-gate .btn{width:100%;max-width:220px}
+.sh-files h2{margin-bottom:10px}
+.sh-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sh-row:first-of-type{border-top:0}
+.sh-row .grow{display:grid;min-width:0}
+.sh-row .grow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-drop{margin-bottom:8px}
+.sh-got{display:flex;align-items:center;gap:6px;color:var(--good);font-weight:600;font-size:14px}

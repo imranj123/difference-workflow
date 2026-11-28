@@ -94,4 +94,5 @@ require __DIR__ . '/postzen.php';
 require __DIR__ . '/meta.php';
 require __DIR__ . '/tiktok.php';
 require __DIR__ . '/ai.php';
+require __DIR__ . '/shares.php';
 require __DIR__ . '/campaigns.php';

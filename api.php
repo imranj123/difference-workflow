@@ -49,6 +49,29 @@ try {
             out(['ok' => true]);
         }
 
+        // ---- Files to send (Files page): straight to Drive, or through this server
+        case 'share_upload_start':
+        case 'share_upload_done':
+        case 'share_upload_server': {
+            if (!in_array($u['role'], ['admin', 'manager', 'designer'], true)) out(['error' => 'Not allowed.'], 403);
+            $sh = share_get((int)($_POST['share_id'] ?? 0));
+            if (!$sh || $sh['kind'] !== 'send') out(['error' => 'That share is no longer there.'], 404);
+            if ($a === 'share_upload_start') {
+                $mime = preg_match('#^[\w.+-]+/[\w.+-]+$#', (string)($_POST['mime'] ?? '')) ? (string)$_POST['mime'] : 'application/octet-stream';
+                out(['session' => drive_start_upload_to(share_folder($sh), mb_substr((string)($_POST['name'] ?? 'file'), 0, 200), $mime, max(0, (int)($_POST['size'] ?? 0)))]);
+            }
+            if ($a === 'share_upload_server') {
+                $file = $_FILES['file'] ?? null;
+                if (!$file || $file['error'] !== UPLOAD_ERR_OK) out(['error' => 'The file did not reach the server (it may be over your hosting\'s upload limit).'], 400);
+                $meta = drive_upload_to(share_folder($sh), $file['tmp_name'], mb_substr((string)$file['name'], 0, 200), mime_content_type($file['tmp_name']) ?: 'application/octet-stream');
+            } else {
+                $meta = drive_file_meta((string)($_POST['file_id'] ?? ''));
+                if (!$meta || !in_array(share_folder($sh), $meta['parents'] ?? [], true)) out(['error' => 'Drive could not find the uploaded file.'], 400);
+            }
+            share_add_file($sh, $meta, 'out', $u['name']);
+            out(['ok' => true]);
+        }
+
         case 'link_sent': {
             if (!in_array($u['role'], ['admin', 'manager'], true)) out(['error' => 'Not allowed.'], 403);
             $via = in_array($_POST['via'] ?? '', ['copy', 'whatsapp'], true) ? (string)$_POST['via'] : 'manual';

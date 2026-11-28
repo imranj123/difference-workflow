@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 38) return;
+    if ($v >= 39) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -404,6 +404,25 @@ function migrate(): void {
     db()->exec("ALTER TABLE tasks MODIFY approval_rule ENUM('any','all','main') NULL");
     if (!$has('approvals', 'role')) db()->exec("ALTER TABLE approvals ADD COLUMN role ENUM('approve','comment') NOT NULL DEFAULT 'approve'");
     set_setting('schema_version', '38');
+    // v39: send files / ask for files
+    db()->exec("CREATE TABLE IF NOT EXISTS file_shares (
+  id INT AUTO_INCREMENT PRIMARY KEY, kind ENUM('send','request') NOT NULL, brand_id INT NULL, title VARCHAR(200) NOT NULL, message TEXT NULL,
+  token VARCHAR(32) NOT NULL, code VARCHAR(255) NULL, expires_at DATETIME NULL, recipient_name VARCHAR(120) NULL, recipient_phone VARCHAR(40) NULL,
+  internal_user_id INT NULL, links TEXT NULL, folder_id VARCHAR(100) NULL, status ENUM('open','closed') NOT NULL DEFAULT 'open',
+  created_by INT NOT NULL, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, opened_at DATETIME NULL, open_count INT NOT NULL DEFAULT 0,
+  downloads INT NOT NULL DEFAULT 0, received_at DATETIME NULL, received_by VARCHAR(120) NULL, seen_at DATETIME NULL, code_tries INT NOT NULL DEFAULT 0, code_locked_until DATETIME NULL,
+  UNIQUE KEY (token), KEY (brand_id), KEY (internal_user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    db()->exec("CREATE TABLE IF NOT EXISTS file_share_files (
+  id INT AUTO_INCREMENT PRIMARY KEY, share_id INT NOT NULL, direction ENUM('out','in') NOT NULL, drive_file_id VARCHAR(100) NOT NULL,
+  name VARCHAR(255) NOT NULL, mime VARCHAR(120) NULL, size BIGINT NOT NULL DEFAULT 0, added_by VARCHAR(120) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (share_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    db()->exec("CREATE TABLE IF NOT EXISTS file_share_replies (
+  id INT AUTO_INCREMENT PRIMARY KEY, share_id INT NOT NULL, name VARCHAR(120) NOT NULL, note TEXT NULL, links TEXT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (share_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    set_setting('schema_version', '39');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.

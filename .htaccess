@@ -9,6 +9,8 @@ DirectoryIndex index.php
   RewriteRule ^c/([a-z0-9]+)/?$ calendar_view.php?t=$1 [L,QSA]
   # Agreement signing links: /s/abc123
   RewriteRule ^s/([a-z0-9]+)/?$ agreement_sign.php?t=$1 [L,QSA]
+  # Shared files: /f/abc123
+  RewriteRule ^f/([a-z0-9]+)/?$ share.php?t=$1 [L,QSA]
   # Print file download links: /d/abc123
   RewriteRule ^d/([a-z0-9]+)/?$ deliver.php?t=$1 [L,QSA]
   # Block private files

@@ -23,6 +23,7 @@ function page_start(string $title, string $active = ''): void {
             if ($isLead) $nav[] = ['campaigns', 'Campaigns', 'flag', url('campaigns'), (function () use ($u) { try { return (int)val($u['role'] === 'admin' ? "SELECT COUNT(*) FROM campaigns WHERE status = 'approval'" : "SELECT COUNT(*) FROM campaigns WHERE status = 'planning' AND approval_note IS NOT NULL AND manager_id = ?", $u['role'] === 'admin' ? [] : [$u['id']]); } catch (Throwable $e) { return 0; } })(), 'Clients'];
             if ($isLead) $nav[] = ['calendars', 'Content calendars', 'calendar', url('calendars'), 0, 'Clients'];
             if ($isLead) $nav[] = ['onboard', 'Client onboarding', 'sign', url('onboard'), (function () { try { return (int)val("SELECT COUNT(*) FROM agreements WHERE status = 'signed' AND brand_id IS NULL"); } catch (Throwable $e) { return 0; } })(), 'Clients'];
+            if ($isLead) $nav[] = ['files', 'Send & request files', 'clip', url('files'), (function () use ($u) { try { return (int)val("SELECT COUNT(*) FROM file_shares WHERE created_by = ? AND kind = 'request' AND status = 'open' AND received_at IS NOT NULL AND received_at > COALESCE(seen_at, '2000-01-01')", [$u['id']]); } catch (Throwable $e) { return 0; } })(), 'Clients'];
             $nav[] = ['finals', 'Monthly finals', 'folder', url('finals'), 0, 'Clients'];
             $nav[] = ['archive', 'Archive', 'box', url('archive'), 0, 'Clients'];
             if ($u['role'] === 'admin') {

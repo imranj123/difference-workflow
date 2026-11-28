@@ -441,8 +441,8 @@
   let uploadsRunning = 0;
   window.addEventListener('beforeunload', (e) => { if (uploadsRunning) { e.preventDefault(); e.returnValue = ''; } });
   const uploadOne = async (file, task, kind, list) => {
-    const cal = kind === 'cal', pre = cal ? 'cal_' : '';
-    const base = cal ? { item_id: task } : { task_id: task, kind };
+    const cal = kind === 'cal', sh = kind === 'share', pre = cal ? 'cal_' : (sh ? 'share_' : '');
+    const base = cal ? { item_id: task } : (sh ? { share_id: task } : { task_id: task, kind });
     const isImg = /^image\//.test(file.type), isVid = /^video\//.test(file.type);
     const row = document.createElement('div');
     row.className = 'up-card is-prep';
@@ -753,4 +753,13 @@
   document.querySelectorAll('input[name="rule"]').forEach(function (r) {
     r.addEventListener('change', function () { pick.hidden = !document.querySelector('[data-rule-main]').checked; });
   });
+})();
+
+// Files: client or team member
+(function () {
+  var radios = document.querySelectorAll('[data-sh-who]');
+  if (!radios.length) return;
+  var c = document.querySelector('[data-sh-client]'), t = document.querySelector('[data-sh-team]');
+  var sync = function () { var team = document.querySelector('[data-sh-who][value="team"]').checked; c.hidden = team; t.hidden = !team; };
+  radios.forEach(function (r) { r.addEventListener('change', sync); }); sync();
 })();
