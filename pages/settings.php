@@ -475,15 +475,16 @@ page_start('Settings', 'settings');
     </section>
 
     <section class="card pc" id="ai">
-      <div class="pc-head"><?= $ctile(icon('spark', 18), '#C2410C') ?><div class="grow"><h2>AI request reader</h2><p class="muted small">Paste a client's message on New request: Claude creates the job and sends it for brief approval.</p></div>
-        <?= ai_configured() ? $stat('ok', 'On') : $stat('off', 'Not set up') ?></div>
+      <div class="pc-head"><?= $ctile(icon('spark', 18), '#C2410C') ?><div class="grow"><h2>AI request reader</h2><p class="muted small">Paste a client's message on New request: the AI creates the job and sends it for brief approval.</p></div>
+        <?= ai_configured() ? $stat('ok', ai_name()) : $stat('off', 'Not set up') ?></div>
       <div class="pc-sec">
       <?php if (ai_configured()): ?>
-        <p class="small">Using <code><?= h(ai_model()) ?></code>. Managers and you see a "Paste the client's message" box at the top of New request.</p>
+        <p class="small">Using <?= h(ai_name()) ?>, model <code><?= h(ai_model()) ?></code>. You and the managers see a "Paste the client's message" box at the top of New request.</p>
+        <p class="muted small">To use a different model, add to config.php: <code><?= ai_provider() === 'openai' ? "'openai_model' => '…'," : "'ai_model' => '…'," ?></code></p>
       <?php else: ?>
-        <p class="small">Create an API key at <b>console.anthropic.com</b> › API keys (add some credit under Billing first), then add this line to <code>config.php</code>:</p>
-        <pre class="code-box">'anthropic_api_key' => 'YOUR API KEY',</pre>
-        <p class="muted small">Type the key into config.php yourself. Don't send it in chat or email.</p>
+        <p class="small">ChatGPT: create a key at <b>platform.openai.com</b> › API keys (with credit under Billing), then add this line to <code>config.php</code>:</p>
+        <pre class="code-box">'openai_api_key' => 'YOUR OPENAI API KEY',</pre>
+        <p class="muted small">Claude works too: use <code>'anthropic_api_key'</code> instead. Type the key into config.php yourself. Don't send it in chat or email.</p>
       <?php endif; ?>
       </div>
     </section>

@@ -3,12 +3,22 @@ declare(strict_types=1);
 // AI request reader: paste a client's message (text and/or screenshots), Claude turns it into jobs,
 // and they go straight to the account lead for brief approval. The account lead still checks every brief.
 
-function ai_configured(): bool { return (string)cfg('anthropic_api_key', '') !== ''; }
-function ai_model(): string { return (string)cfg('ai_model', 'claude-sonnet-5-5'); }
+// Works with ChatGPT (OpenAI API key) or Claude (Anthropic API key). If both keys are set, 'ai_provider' picks one.
+function ai_provider(): string {
+    $p = (string)cfg('ai_provider', '');
+    if ($p === 'openai' && (string)cfg('openai_api_key', '') !== '') return 'openai';
+    if ($p === 'anthropic' && (string)cfg('anthropic_api_key', '') !== '') return 'anthropic';
+    if ((string)cfg('openai_api_key', '') !== '') return 'openai';
+    if ((string)cfg('anthropic_api_key', '') !== '') return 'anthropic';
+    return '';
+}
+function ai_configured(): bool { return ai_provider() !== ''; }
+function ai_name(): string { return ai_provider() === 'anthropic' ? 'Claude' : 'ChatGPT'; }
+function ai_model(): string { return ai_provider() === 'anthropic' ? (string)cfg('ai_model', 'claude-sonnet-5-5') : (string)cfg('openai_model', 'gpt-6.2-sol'); }
 
 // Ask Claude to read the message. Returns ['jobs' => [...], 'question' => string|null].
 function ai_read_request(string $text, array $images, int $brandHint = 0): array {
-    if (!ai_configured()) throw new RuntimeException('AI is not set up yet. Add the Anthropic API key to config.php (see Settings › App connectors).');
+    if (!ai_configured()) throw new RuntimeException('AI is not set up yet. Add the API key to config.php (see Settings › App connectors).');
     $text = trim($text);
     if ($text === '' && !$images) throw new RuntimeException('Paste the client\'s message or a screenshot of it first.');
 
@@ -36,7 +46,7 @@ function ai_read_request(string $text, array $images, int $brandHint = 0): array
         . "- urgent: true only if the client says it's urgent, ASAP, or needed today.\n"
         . "- If the message is in Sinhala, Tamil or mixed language, still write everything in English.\n"
         . "- If you can't tell which brand it is, or the message doesn't ask for any work, return no jobs and ask one short question instead.\n"
-        . "Always answer by calling the create_jobs tool.";
+        . "Always answer in the create_jobs format.";
 
     $jobSchema = [
         'type' => 'object',
@@ -66,6 +76,8 @@ function ai_read_request(string $text, array $images, int $brandHint = 0): array
     foreach (array_slice($images, 0, 5) as $img) $content[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $img['mime'], 'data' => base64_encode($img['data'])]];
     $content[] = ['type' => 'text', 'text' => $text !== '' ? "Client message:\n\"\"\"\n" . mb_substr($text, 0, 12000) . "\n\"\"\"" : 'The client\'s message is in the screenshot(s) above.'];
 
+    if (ai_provider() === 'openai') return ai_openai_call($system, $text, $images, $brandIds);
+
     $r = http_call('POST', rtrim((string)cfg('anthropic_base', 'https://api.anthropic.com'), '/') . '/v1/messages', [
         'x-api-key: ' . cfg('anthropic_api_key'), 'anthropic-version: 2023-06-01', 'content-type: application/json',
     ], json_encode(['model' => ai_model(), 'max_tokens' => 4000, 'system' => $system, 'tools' => [$tool],
@@ -89,7 +101,52 @@ function ai_read_request(string $text, array $images, int $brandHint = 0): array
     throw new RuntimeException('Claude did not give an answer. Try again.');
 }
 
-// Create the jobs Claude found and send each one for brief approval.
+// ChatGPT: the Responses API with a strict JSON schema, so the answer always fits the job fields.
+function ai_openai_call(string $system, string $text, array $images, array $brandIds): array {
+    $nullable = fn(string $t) => ['type' => [$t, 'null']];
+    $job = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+        'brand_id' => ['type' => 'integer', 'enum' => $brandIds], 'title' => ['type' => 'string'], 'brief' => ['type' => 'string'],
+        'caption' => $nullable('string'), 'job_type' => ['type' => 'string', 'enum' => ['design', 'reel', 'blog']],
+        'format' => ['type' => ['string', 'null'], 'enum' => ['static', 'carousel', 'print', null]], 'slide_count' => $nullable('integer'),
+        'print_specs' => $nullable('string'), 'platforms' => ['type' => 'array', 'items' => ['type' => 'string']],
+        'due_date' => $nullable('string'), 'urgent' => ['type' => 'boolean'], 'urgent_note' => $nullable('string'),
+    ]];
+    $job['required'] = array_keys($job['properties']);
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['jobs', 'question'], 'properties' => [
+        'jobs' => ['type' => 'array', 'items' => $job],
+        'question' => ['type' => ['string', 'null'], 'description' => 'Only when no jobs can be made: one short question for the manager'],
+    ]];
+    $parts = [['type' => 'input_text', 'text' => $text !== '' ? "Client message:\n\"\"\"\n" . mb_substr($text, 0, 12000) . "\n\"\"\"" : 'The client\'s message is in the screenshot(s).']];
+    foreach (array_slice($images, 0, 5) as $img) $parts[] = ['type' => 'input_image', 'image_url' => 'data:' . $img['mime'] . ';base64,' . base64_encode($img['data'])];
+    $r = http_call('POST', rtrim((string)cfg('openai_base', 'https://api.openai.com'), '/') . '/v1/responses', [
+        'Authorization: Bearer ' . cfg('openai_api_key'), 'Content-Type: application/json',
+    ], json_encode(['model' => ai_model(), 'instructions' => $system, 'input' => [['role' => 'user', 'content' => $parts]],
+        'text' => ['format' => ['type' => 'json_schema', 'name' => 'create_jobs', 'strict' => true, 'schema' => $schema]],
+        'max_output_tokens' => 8000], JSON_UNESCAPED_UNICODE), false, 120);
+    if ($r['code'] !== 200) {
+        $m = (string)($r['json']['error']['message'] ?? ($r['error'] ?: 'HTTP ' . $r['code']));
+        $code = (string)($r['json']['error']['code'] ?? '');
+        throw new RuntimeException(match (true) {
+            $r['code'] === 401 => 'The OpenAI API key is wrong or was removed. Check config.php.',
+            $code === 'insufficient_quota' || str_contains($m, 'quota') => 'The OpenAI account is out of credit. Add credit at platform.openai.com › Billing.',
+            $code === 'model_not_found' || str_contains($m, 'model') && $r['code'] === 404 => 'That ChatGPT model isn\'t available on your account (' . ai_model() . '). Set a different one in config.php: \'openai_model\' => \'…\'.',
+            $r['code'] === 429 => 'Too many requests to ChatGPT right now. Wait a minute and try again.',
+            $r['code'] >= 500 => 'ChatGPT is busy right now. Try again in a minute.',
+            $r['code'] === 0 => 'Could not reach ChatGPT: ' . $m,
+            default => 'ChatGPT: ' . $m,
+        });
+    }
+    $out = '';
+    foreach ((array)($r['json']['output'] ?? []) as $item) foreach ((array)($item['content'] ?? []) as $c) {
+        if (($c['type'] ?? '') === 'refusal') throw new RuntimeException('ChatGPT would not read this message.');
+        if (($c['type'] ?? '') === 'output_text') $out .= (string)$c['text'];
+    }
+    $in = json_decode($out, true);
+    if (!is_array($in)) throw new RuntimeException('ChatGPT did not give an answer. Try again.');
+    return ['jobs' => array_values(array_filter((array)($in['jobs'] ?? []), 'is_array')), 'question' => trim((string)($in['question'] ?? '')) ?: null];
+}
+
+// Create the jobs the AI found and send each one for brief approval.
 function ai_make_jobs(array $u, array $jobs, string $original): array {
     $made = [];
     $known = array_merge(array_keys(PLATFORMS['design']), array_keys(PLATFORMS['reel']));

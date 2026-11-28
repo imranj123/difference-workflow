@@ -621,9 +621,10 @@
     });
   }
 
-  // AI: paste a client's message (text or screenshots), Claude creates the job(s) and sends them for brief approval
+  // AI: paste a client's message (text or screenshots), the AI creates the job(s) and sends them for brief approval
   const aiBox = $('[data-ai]');
   if (aiBox) {
+    const AIN = aiBox.dataset.name || 'AI';
     const ta = $('#ai_text', aiBox), shotsEl = $('[data-ai-shots]', aiBox), out = $('[data-ai-out]', aiBox), go = $('[data-ai-go]', aiBox), fileIn = $('[data-ai-file]', aiBox), brandSel = $('[data-ai-brand]', aiBox);
     let shots = [];
     const drawShots = () => {
@@ -645,7 +646,7 @@
     go.addEventListener('click', async () => {
       if (!ta.value.trim() && !shots.length) { ta.focus(); out.innerHTML = '<p class="ai-q">Paste the client\'s message or a screenshot first.</p>'; return; }
       go.disabled = true; const label = go.innerHTML; go.textContent = 'Reading the message…';
-      out.innerHTML = '<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span>Claude is reading the message and writing the brief…</div>';
+      out.innerHTML = '<div class="ai-wait"><span class="ai-dots"><i></i><i></i><i></i></span>' + AIN + ' is reading the message and writing the brief…</div>';
       const fd = new FormData(); fd.append('csrf', DW.csrf); fd.append('text', ta.value); fd.append('brand_id', brandSel ? brandSel.value : '');
       shots.forEach((f) => fd.append('images[]', f, f.name || 'screenshot.png'));
       const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 150000);
@@ -653,7 +654,7 @@
         const r = await fetch(DW.base + '/api.php?a=ai_request', { method: 'POST', body: fd, credentials: 'same-origin', signal: ctl.signal });
         let j = {}; try { j = await r.json(); } catch (e) { j = { error: 'The server sent an unexpected reply.' }; }
         if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
-        if (!j.jobs.length) { out.innerHTML = '<p class="ai-q"><b>Claude needs a bit more:</b> ' + esc(j.question) + '</p>'; return; }
+        if (!j.jobs.length) { out.innerHTML = '<p class="ai-q"><b>' + AIN + ' needs a bit more:</b> ' + esc(j.question) + '</p>'; return; }
         out.innerHTML = '<p class="ai-done">' + j.jobs.length + ' job' + (j.jobs.length > 1 ? 's' : '') + ' created and sent for brief approval.</p>'
           + j.jobs.map((x) => '<div class="ai-job"><div class="ai-job-top"><b>' + esc(x.title) + '</b>' + (x.urgent ? '<span class="urgent-tag">Urgent</span>' : '') + '</div>'
             + '<div class="ai-job-meta">' + esc(x.brand) + ' · ' + esc(x.type) + (x.platforms ? ' · ' + esc(x.platforms) : '') + (x.due ? ' · due ' + esc(x.due) : '') + '</div>'
@@ -665,7 +666,7 @@
         }
         ta.value = ''; shots = []; drawShots();
       } catch (err) {
-        out.innerHTML = '<p class="ai-q err-t">' + esc(err.name === 'AbortError' ? 'Claude took too long to answer. Try again.' : err.message) + '</p>';
+        out.innerHTML = '<p class="ai-q err-t">' + esc(err.name === 'AbortError' ? AIN + ' took too long to answer. Try again.' : err.message) + '</p>';
       } finally { clearTimeout(timer); go.disabled = false; go.innerHTML = label; }
     });
   }
