@@ -209,6 +209,26 @@ page_start($t['title'], 'board');
         <?php endif; ?>
       </div>
     <?php endif; ?>
+    <?php $canExtra = !$isBlog && in_array($t['stage'], ['client', 'ready', 'posted'], true) && $view === (int)$t['version'] && (in_array($role, ['admin', 'manager'], true) || does_the_work($t, $u)) && drive_connected(); ?>
+    <?php if ($canExtra): ?>
+      <details class="extra-up"<?= get('add') ? ' open' : '' ?>>
+        <summary class="btn sm"><?= icon('plus', 15) ?>Add more files to this version</summary>
+        <div class="uploader extra-box" data-uploader data-task="<?= (int)$t['id'] ?>" data-kind="extra">
+          <?php if ($t['stage'] === 'client'): ?>
+            <p class="muted small">They're added to version <?= (int)$t['version'] ?> and show on the client's existing link. Anyone who already approved is asked to check again.</p>
+            <input type="hidden" name="extra_mode" value="approval">
+          <?php else: ?>
+            <fieldset class="field extra-mode"><legend class="sr">Do the new files need the client's approval?</legend>
+              <?php if ($t['stage'] === 'ready'): ?><label class="check"><input type="radio" name="extra_mode" value="approval" checked> Send them to the client for approval (same link, back to Client review)</label><?php endif; ?>
+              <label class="check"><input type="radio" name="extra_mode" value="none"<?= $t['stage'] === 'posted' ? ' checked' : '' ?>> No approval needed (e.g. other sizes of the approved design)</label>
+            </fieldset>
+          <?php endif; ?>
+          <label class="drop" for="extrafile"><?= icon('upload', 20) ?><span><b>Choose files</b> or drop them here</span><small>Images, videos or PDFs.</small></label>
+          <input id="extrafile" type="file" multiple accept="image/*,video/*,application/pdf" class="sr">
+          <div class="up-list" aria-live="polite"></div>
+        </div>
+      </details>
+    <?php endif; ?>
     <?php if ($isPrint && (in_array($t['stage'], ['printfile', 'ready', 'posted'], true) || $prints)): ?>
     <div class="refs print-box">
       <div class="refs-head"><h2>Print files</h2><?php if ($t['print_folder_id']): ?><a class="small" href="<?= h(drive_folder_link($t['print_folder_id'])) ?>" target="_blank" rel="noopener">Open Print folder in Drive</a><?php endif; ?></div>

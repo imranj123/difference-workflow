@@ -18,9 +18,14 @@ try {
         case 'upload_done':
         case 'upload_server': {
             $kind = in_array($_POST['kind'] ?? '', ['ref', 'print'], true) ? (string)$_POST['kind'] : 'art';
+            $extra = ($_POST['kind'] ?? '') === 'extra';
             $t = task_get((int)($_POST['task_id'] ?? 0));
             if (!$t) out(['error' => 'Post not found.'], 404);
-            if ($kind === 'art') {
+            if ($extra) {
+                // More artwork for a version that's already with the client or approved
+                if (!in_array($u['role'], ['admin', 'manager'], true) && !does_the_work($t, $u)) out(['error' => 'Only the team on this job can add files.'], 403);
+                if (!in_array($t['stage'], ['client', 'ready', 'posted'], true)) out(['error' => 'This job has moved on. Refresh the page.'], 409);
+            } elseif ($kind === 'art') {
                 if (!does_the_work($t, $u)) out(['error' => 'Only the person doing this job or the account lead can upload artwork.'], 403);
                 if ($t['stage'] !== 'design') out(['error' => 'This post is not in design any more. Refresh the page.'], 409);
             } elseif ($kind === 'print') {
@@ -70,6 +75,13 @@ try {
             }
             share_add_file($sh, $meta, 'out', $u['name']);
             out(['ok' => true]);
+        }
+
+        case 'extra_done': {
+            $t = task_get((int)($_POST['task_id'] ?? 0));
+            if (!$t) out(['error' => 'Post not found.'], 404);
+            if (!in_array($u['role'], ['admin', 'manager'], true) && !does_the_work($t, $u)) out(['error' => 'Not allowed.'], 403);
+            out(['ok' => true, 'message' => extra_files_added($t, $u, max(1, (int)($_POST['count'] ?? 1)), (string)($_POST['mode'] ?? 'approval'))]);
         }
 
         case 'link_sent': {

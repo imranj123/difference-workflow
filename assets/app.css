@@ -1716,3 +1716,9 @@ details.fold[open]>summary{margin-bottom:12px}
 .sh-row .grow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sh-drop{margin-bottom:8px}
 .sh-got{display:flex;align-items:center;gap:6px;color:var(--good);font-weight:600;font-size:14px}
+.extra-up{margin-top:4px}
+.extra-up>summary{list-style:none;display:inline-flex}
+.extra-up>summary::-webkit-details-marker{display:none}
+.extra-up[open]>summary{margin-bottom:10px}
+.extra-box{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.extra-box .extra-mode{margin-bottom:8px}

@@ -504,6 +504,10 @@
       for (const f of files) if (await uploadOne(f, task, kind, list)) ok++;
       input.disabled = false;
       if (ok && (kind === 'art' || kind === 'print')) { try { sessionStorage.setItem('dwJustUploaded', task + ':' + kind); } catch (e) { /* private mode */ } }
+      if (ok && kind === 'extra') {
+        const m = up.querySelector('input[name="extra_mode"]:checked') || up.querySelector('input[name="extra_mode"]');
+        try { const j = await api('extra_done', { task_id: task, count: ok, mode: m ? m.value : 'approval' }); try { sessionStorage.setItem('dwFlash', j.message); } catch (e) { /* ignore */ } } catch (e) { alert(e.message); }
+      }
       if (ok) setTimeout(() => location.reload(), 700);
     };
     input.addEventListener('change', () => run([...input.files]));
@@ -762,4 +766,13 @@
   var c = document.querySelector('[data-sh-client]'), t = document.querySelector('[data-sh-team]');
   var sync = function () { var team = document.querySelector('[data-sh-who][value="team"]').checked; c.hidden = team; t.hidden = !team; };
   radios.forEach(function (r) { r.addEventListener('change', sync); }); sync();
+})();
+
+// A message saved before a reload (e.g. after adding more files)
+(function () {
+  try { var m = sessionStorage.getItem('dwFlash'); if (!m) return; sessionStorage.removeItem('dwFlash');
+    var main = document.querySelector('.main'); if (!main) return;
+    var d = document.createElement('div'); d.className = 'flash'; d.setAttribute('role', 'status'); d.textContent = m;
+    var head = main.querySelector('.crumbs') || main.firstElementChild; main.insertBefore(d, head);
+  } catch (e) { /* ignore */ }
 })();

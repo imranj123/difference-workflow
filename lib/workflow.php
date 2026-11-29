@@ -1160,6 +1160,33 @@ function save_file_record(array $t, array $u, array $meta, string $kind): void {
     log_event((int)$t['id'], $u, ($kind === 'ref' ? 'added reference file ' : ($kind === 'print' ? 'uploaded print file ' : 'uploaded ')) . $meta['name']);
 }
 
+// More files were added to a version that's with the client or already approved.
+function extra_files_added(array $t, array $u, int $n, string $mode): string {
+    $id = (int)$t['id']; $v = (int)$t['version'];
+    $title = '"' . short($t['title']) . '"'; $link = url('task', ['id' => $id]);
+    $what = $n . ' more file' . ($n > 1 ? 's' : '');
+    if ($t['stage'] === 'client') {
+        // Anyone who already approved this version approved without the new files: ask them again.
+        $again = rows("SELECT * FROM approvals WHERE task_id = ? AND version = ? AND status = 'approved' AND role = 'approve'", [$id, $v]);
+        if ($again) q("UPDATE approvals SET status = 'pending', responded_at = NULL WHERE task_id = ? AND version = ? AND status = 'approved' AND role = 'approve'", [$id, $v]);
+        log_event($id, $u, "added $what to version $v while it's with the client" . ($again ? ' (' . implode(', ', array_column($again, 'approver_name')) . ' asked to check again)' : ''));
+        alert_role('manager', "$what added to $title (with the client). " . ($again ? 'Ask ' . implode(', ', array_column($again, 'approver_name')) . ' to check the link again. ' : 'The client sees them on the same link. ') . $link, $id, (int)$u['id']);
+        return "Added $what. The client sees them on the same link" . ($again ? '; ' . implode(', ', array_column($again, 'approver_name')) . ' will need to approve again.' : '.');
+    }
+    if ($mode === 'approval' && $t['stage'] === 'ready') {
+        // Back to the client, same links, for this version
+        q("UPDATE approvals SET status = 'pending', responded_at = NULL WHERE task_id = ? AND version = ? AND forwarded_from IS NULL AND status IN ('approved','closed')", [$id, $v]);
+        set_stage($id, 'client');
+        q('UPDATE tasks SET approved_at = NULL WHERE id = ?', [$id]);
+        log_event($id, $u, "added $what to version $v and sent it back to the client for approval");
+        alert_role('manager', "$what added to $title. It's back with the client for approval: send them the link again. $link", $id, (int)$u['id']);
+        return "Added $what. It's back in Client review: send the client the same link again.";
+    }
+    log_event($id, $u, "added $what to the approved version $v (no new approval needed)");
+    after_response(function () use ($t) { try { collect_finals($t); } catch (Throwable $e) { error_log('[workflow finals] ' . $e->getMessage()); } });
+    return "Added $what to the approved version.";
+}
+
 // Reference files sent with a new request when the browser couldn't upload them directly.
 function save_posted_refs(array $t, array $u): array {
     $errors = [];
