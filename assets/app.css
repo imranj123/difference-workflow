@@ -1758,3 +1758,38 @@ details.fold[open]>summary{margin-bottom:12px}
   /* Popups and cards that appear */
   .ai-card,.up-card,.undo-card{animation:dw-fade .25s ease-out both}
 }
+
+/* Update 81: board cards: artwork preview + calm card with one signal (urgent pulse) and a progress bar */
+.tcard.tc2{display:flex;flex-direction:column;padding:0;overflow:hidden;border:1px solid #E2E8F0;border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(15,23,42,.05),0 2px 8px rgba(15,23,42,.04)}
+.tcard.tc2:hover{border-color:var(--pri-line);box-shadow:0 6px 18px rgba(15,23,42,.10)}
+.tcard.tc2.mine{border-color:#FDBA74;box-shadow:0 0 0 1px #FDBA74,0 2px 8px rgba(15,23,42,.05)}
+.tcard.tc2.urgent{background:#fff;border-color:#FCA5A5;box-shadow:0 0 0 1px #FCA5A5,0 2px 8px rgba(220,38,38,.08)}
+.tc-thumb{position:relative;display:block;aspect-ratio:16/10;background:#F1F5F9;overflow:hidden;border-bottom:1px solid #EEF2F6}
+.tc-thumb.tall{aspect-ratio:16/11}
+.tc-thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s ease}
+.tcard.tc2:hover .tc-thumb img{transform:scale(1.03)}
+.tc-thumb.none{display:none}
+.tc-play{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,255,255,.92);color:#0F172A;display:grid;place-items:center;box-shadow:0 2px 8px rgba(15,23,42,.2)}
+.tc-play svg{margin-left:2px}
+.tc-badge{position:absolute;top:8px;right:8px;background:rgba(15,23,42,.72);color:#fff;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.tc-badge.old{right:auto;left:8px;background:rgba(255,255,255,.92);color:#334155}
+.tc-body{display:flex;flex-direction:column;gap:6px;padding:11px 13px 10px}
+.tc-st{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;line-height:1.3}
+.tc-dot{position:relative;width:8px;height:8px;border-radius:50%;background:var(--sc);flex:none}
+.tc-stt{flex:1;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tone-bad .tc-dot{background:#DC2626}.tone-bad .tc-stt{color:#B91C1C}
+.tone-hot .tc-dot{background:#C2410C}.tone-hot .tc-stt{color:#C2410C}
+.tc-kind{color:#94A3B8;font-weight:600;white-space:nowrap}
+.tc-ping{position:absolute;inset:0;border-radius:50%;background:#DC2626}
+.tcard.tc2 strong{margin:0;font-size:15px;font-weight:700;line-height:1.3;letter-spacing:-.01em;color:var(--ink)}
+.tc-note{font-size:12px;color:#B91C1C;line-height:1.35}
+.tcard.tc2 .appr-mini{margin:0}
+.tc-meta2{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#64748B;margin-top:1px}
+.tc-brand{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-brand b{color:#0E7490;font-weight:700}
+.tc-prog{display:block;height:3px;background:#F1F5F9}
+.tc-prog i{display:block;height:3px;background:var(--sc)}
+.tone-bad .tc-prog i{background:#DC2626}.tone-hot .tc-prog i{background:#C2410C}
+.qcard.tc2 .tc-body{padding:10px 13px 9px}
+@keyframes tc-ping{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.8);opacity:0}}
+@media (prefers-reduced-motion:no-preference){.tc-ping{animation:tc-ping 1.6s ease-out infinite}}
