@@ -10,6 +10,9 @@ if (is_post()) {
     $back = ['id' => $c['id']];
     try {
         switch ($do) {
+            case 'import_plan':
+                flash(plan_import($c, $u));
+                break;
             case 'save_item':
                 $iid = (int)post('item_id');
                 $kind = array_key_exists(post('kind'), CAL_KINDS) ? post('kind') : 'post';
@@ -117,6 +120,17 @@ page_start($c['brand_name'] . ' · ' . cal_label($c), 'calendars');
   </div>
 </section>
 
+<?php if (ai_configured()): ?>
+<details class="card fold plan-import"<?= !$items ? ' open' : '' ?>>
+  <summary><span><h2><?= icon('spark', 18) ?> Import a content plan with <?= h(ai_name()) ?></h2><span class="muted small">Upload a plan made outside the app (PDF, Word, Excel, CSV or screenshots). <?= h(ai_name()) ?> puts each post, carousel, reel, story and blog on this calendar.</span></span></summary>
+  <form method="post" enctype="multipart/form-data" class="form" data-busy="Reading the plan… this can take a minute"><?= csrf_field() ?>
+    <div class="field"><label for="plan_files">Plan files</label><input id="plan_files" type="file" name="plan[]" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.webp"></div>
+    <div class="field"><label for="plan_text">Or paste the plan, or add notes (optional)</label><textarea id="plan_text" name="plan_text" rows="3" placeholder="e.g. Only use the posts for weeks 1 and 2. Captions are in Sinhala."></textarea></div>
+    <p class="muted small">Items are added to what's already here. Nothing goes to the client until you send the link. Posts dated in another month come in as ideas.</p>
+    <div class="actions"><button class="btn pri" name="do" value="import_plan"><?= icon('spark', 16) ?>Read the plan</button></div>
+  </form>
+</details>
+<?php endif; ?>
 <div class="cal-layout">
   <div class="cal-main">
     <div class="cal-legend"><?php foreach (['post' => 'Post / carousel', 'reel' => 'Reel', 'story' => 'Story', 'blog' => 'Blog'] as $k => $l): ?><span><i style="background:<?= CAL_KINDS[$k][2] ?>"></i><?= $l ?></span><?php endforeach; ?><span class="muted small">✓ approved · ! changes asked · drag to move</span></div>

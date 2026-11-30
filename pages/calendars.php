@@ -21,6 +21,11 @@ if (is_post()) {
         $prev = val('SELECT id FROM calendars WHERE brand_id = ? AND month < ? ORDER BY month DESC LIMIT 1', [$bid, $month]);
         $moved = $prev && post('bring_ideas') === '1' ? q('UPDATE calendar_items SET calendar_id = ? WHERE calendar_id = ? AND item_date IS NULL', [$id, $prev])->rowCount() : 0;
         flash('Calendar started.' . ($moved ? " $moved idea" . ($moved > 1 ? 's' : '') . ' brought over from last month.' : ''));
+        $hasPlan = !empty(array_filter((array)($_FILES['plan']['name'] ?? []))) || trim(post('plan_text')) !== '';
+        if ($hasPlan && ai_configured()) {
+            try { flash(plan_import(cal_get($id), $u)); }
+            catch (RuntimeException $e) { flash('The calendar was started, but the plan could not be read: ' . $e->getMessage(), 'err'); }
+        }
         redirect(url('calendar', ['id' => $id]));
     } catch (RuntimeException $e) { flash($e->getMessage(), 'err'); redirect(url('calendars')); }
 }
@@ -59,11 +64,13 @@ page_start('Content calendars', 'calendars');
     <?php endforeach; ?>
     <?php if (!$cals): ?><div class="card"><p class="muted">No calendars yet<?= $mine ? ' for your brands' : '' ?>. Start one on the right.</p></div><?php endif; ?>
   </section>
-  <form method="post" class="card form cal-new"><?= csrf_field() ?>
+  <form method="post" class="card form cal-new" enctype="multipart/form-data" data-busy="Starting the calendar…"><?= csrf_field() ?>
     <h2>Start a calendar</h2>
     <div class="field"><label for="c_brand">Brand</label><select id="c_brand" name="brand_id" required><option value="">Choose a brand</option><?php foreach ($brands as $b): ?><option value="<?= (int)$b['id'] ?>"><?= h($b['name']) ?><?= (int)$b['manager_id'] === (int)$u['id'] ? ' (yours)' : '' ?></option><?php endforeach; ?></select></div>
     <div class="field"><label for="c_month">Month</label><input id="c_month" name="month" type="month" value="<?= h($next) ?>" required></div>
     <label class="check"><input type="checkbox" name="bring_ideas" value="1" checked> Bring over unused ideas from last month</label>
+    <?php if (ai_configured()): ?><div class="field plan-new"><label for="c_plan">Already have a plan? (optional)</label><input id="c_plan" type="file" name="plan[]" multiple accept=".pdf,.docx,.xlsx,.csv,.txt,.jpg,.jpeg,.png,.webp">
+      <p class="muted small">Upload a PDF, Word, Excel or screenshots of the plan and <?= h(ai_name()) ?> fills in the calendar for you.</p></div><?php endif; ?>
     <div class="actions"><button class="btn pri">Start calendar</button></div>
   </form>
 </div>

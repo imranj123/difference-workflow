@@ -73,6 +73,16 @@
     $('input', r).focus();
   });
 
+  // Slow forms (AI reading a plan): show that it's working so nobody clicks twice
+  document.querySelectorAll('form[data-busy]').forEach((f) => f.addEventListener('submit', (e) => {
+    const b = e.submitter || f.querySelector('button.pri, button');
+    if (!b || f.dataset.sent) { if (f.dataset.sent) e.preventDefault(); return; }
+    const hasFile = [...f.querySelectorAll('input[type=file]')].some((i) => i.files && i.files.length) || [...f.querySelectorAll('textarea')].some((t) => t.value.trim());
+    f.dataset.sent = '1';
+    if (b.name) { const h = document.createElement('input'); h.type = 'hidden'; h.name = b.name; h.value = b.value; f.appendChild(h); }
+    setTimeout(() => { b.disabled = true; b.classList.add('busy'); b.textContent = hasFile || f.querySelector('[value=import_plan]') ? f.dataset.busy : b.textContent; }, 0);
+  }));
+
   // Progress track: when a job has moved on since you last looked, the line fills up to the new step.
   const stepsEl = $('.steps[data-task]');
   if (stepsEl) {
