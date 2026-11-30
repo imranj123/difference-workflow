@@ -73,6 +73,14 @@
     $('input', r).focus();
   });
 
+  // Progress track: when a job has moved on since you last looked, the line fills up to the new step.
+  const stepsEl = $('.steps[data-task]');
+  if (stepsEl) {
+    const key = 'dwStep:' + stepsEl.dataset.task, now = +stepsEl.dataset.step;
+    let was = null; try { was = sessionStorage.getItem(key); sessionStorage.setItem(key, String(now)); } catch (e) {}
+    if (was !== null && +was < now) stepsEl.classList.add('moved');
+  }
+
   // New request: Design -> For social media (Static / Carousel) or For print (print specs). Reels are always social.
   const fp = $('#formatPick');
   if (fp) {

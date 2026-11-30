@@ -131,7 +131,7 @@ page_start($t['title'], 'board');
     <?php endif; ?>
   </div>
   <?php endif; ?>
-  <ol class="steps" aria-label="Progress">
+  <ol class="steps" aria-label="Progress" data-task="<?= (int)$t['id'] ?>" data-step="<?= (int)$si ?>">
     <?php foreach ($stageKeys as $i => $k): ?>
       <li class="<?= $i < $si ? 'done' : ($i === $si ? 'now' : '') ?>"<?= $i === $si ? ' aria-current="step"' : '' ?>><span><?= $i + 1 ?></span><?= h($k === 'ready' ? ($isPrint ? 'Send' : 'Ready') : ($k === 'posted' ? ($isPrint ? 'Delivered' : ($isBlog ? 'Published' : 'Posted')) : ($k === 'design' && $isReel ? 'Edit' : ($k === 'design' && $isBlog ? 'Write' : STEP_NAMES[$k])))) ?></li>
     <?php endforeach; ?>

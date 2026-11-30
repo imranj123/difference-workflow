@@ -1727,3 +1727,34 @@ details.fold[open]>summary{margin-bottom:12px}
 .undo-card .undo-list{margin:.4rem 0 .8rem 1.1rem;padding:0;display:grid;gap:.25rem;color:var(--muted,#5b6b6b)}
 .undo-card summary h2{margin:0}
 .undone-tag{font-size:.7rem;padding:.05rem .4rem;border-radius:999px;background:#eef1f1;color:#5b6b6b;margin-left:.3rem;text-decoration:none}
+
+/* Update 79: small animations. Only opacity and transform, so the browser's graphics chip does the work. Off for "reduce motion". */
+@keyframes dw-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes dw-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes dw-fade{from{opacity:0}to{opacity:1}}
+@keyframes dw-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes dw-pop{0%{transform:scale(.6)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes dw-tick{0%{transform:scale(0) rotate(-20deg);opacity:0}70%{transform:scale(1.2);opacity:1}100%{transform:scale(1)}}
+.flash:not(.err){display:flex;align-items:center;gap:10px}
+.flash:not(.err)::before{content:"\2713";flex:none;width:22px;height:22px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+  .flash{animation:dw-in .28s ease-out both}
+  .flash:not(.err)::before{animation:dw-tick .45s .12s ease-out both}
+  /* Board: cards settle in, one after another for the first few */
+  .board .tcard,.qlist .tcard{animation:dw-rise .32s ease-out both;animation-delay:.12s}
+  .board .tcard:nth-child(1){animation-delay:0s}.board .tcard:nth-child(2){animation-delay:.03s}.board .tcard:nth-child(3){animation-delay:.06s}.board .tcard:nth-child(4){animation-delay:.09s}
+  .tcard{transition:transform .15s ease,box-shadow .15s ease}
+  .tcard:hover{transform:translateY(-2px)}
+  /* Folds open smoothly */
+  details.fold[open]>:not(summary){animation:dw-fade .22s ease-out both}
+  details.fold>summary::after{transition:transform .2s ease}
+  /* Buttons give a little press */
+  .btn{transition:background .15s,border-color .15s,opacity .15s,transform .1s}
+  .btn:active:not(:disabled){transform:scale(.97)}
+  /* Job moved on: the line fills to the new step and the dot pops */
+  .task-head .steps.moved li.now::before{transform-origin:left center;animation:dw-fill .5s .1s ease-out both}
+  .task-head .steps.moved li.now span{animation:dw-pop .45s .5s ease-out both}
+  .task-head .steps li.now span{transition:box-shadow .3s}
+  /* Popups and cards that appear */
+  .ai-card,.up-card,.undo-card{animation:dw-fade .25s ease-out both}
+}
