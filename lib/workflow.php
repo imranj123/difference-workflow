@@ -595,10 +595,30 @@ function undo_remember(array $t, string $kind, string $toStage, int $toVersion, 
     q('UPDATE tasks SET undo_json = ? WHERE id = ?', [json_encode($snap), $id]);
 }
 // The saved state, if the job is still exactly where the change request left it (and nothing new was uploaded).
+// For jobs sent back before undo existed: work out where it was from the activity.
+function undo_guess(array $t): ?array {
+    $id = (int)$t['id']; $v = (int)$t['version'];
+    if (!in_array($t['stage'], ['design', 'brief'], true) || $v < 2) return null;
+    $prev = $v - 1;
+    $ev = row("SELECT * FROM events WHERE task_id = ? AND kind = 'log' AND (text LIKE 'asked for changes%' OR text LIKE 'pulled it back from the client for changes%') ORDER BY id DESC LIMIT 1", [$id]);
+    if (!$ev) return null;
+    $txt = (string)$ev['text'];
+    $late = str_starts_with($txt, 'asked for changes after approval');
+    if (!$late && $t['stage'] !== 'design') return null;
+    if ($late) $from = $t['posted_at'] ? 'posted' : ((int)$t['is_print'] === 1 && !val("SELECT COUNT(*) FROM task_files WHERE task_id = ? AND kind = 'print'", [$id]) ? 'printfile' : 'ready');
+    elseif (str_starts_with($txt, 'pulled it back') || str_starts_with($txt, 'asked for changes on version')) $from = 'client';
+    else $from = 'review';
+    $reopen = $from === 'client' ? array_map('intval', array_column(rows("SELECT id FROM approvals WHERE task_id = ? AND version = ? AND (status = 'changes' OR (status = 'closed' AND responded_at IS NULL))", [$id, $prev]), 'id')) : [];
+    $wl = (int)val("SELECT COALESCE(MAX(id), 0) FROM work_log WHERE task_id = ? AND kind = 'changes' AND version = ?", [$id, $prev]);
+    return ['kind' => $late ? 'late' : $from, 'by' => (string)$ev['actor'], 'at' => (string)$ev['created_at'],
+        'from_stage' => $from, 'from_version' => $prev, 'from_since' => '', 'to_stage' => (string)$t['stage'], 'to_version' => $v,
+        'approvals' => $reopen, 'delivery_token' => null, 'social' => [], 'had_pz' => false,
+        'work_log' => $wl ? $wl - 1 : PHP_INT_MAX, 'events' => (int)$ev['id'] - 1];
+}
 function undo_info(array $t): ?array {
-    if (empty($t['undo_json'])) return null;
-    $s = json_decode((string)$t['undo_json'], true);
-    if (!is_array($s) || $t['stage'] !== $s['to_stage'] || (int)$t['version'] !== (int)$s['to_version']) return null;
+    $s = !empty($t['undo_json']) ? json_decode((string)$t['undo_json'], true) : null;
+    if (!is_array($s) || $t['stage'] !== ($s['to_stage'] ?? '') || (int)$t['version'] !== (int)($s['to_version'] ?? 0)) $s = undo_guess($t);
+    if (!$s) return null;
     $s['blocked'] = '';
     if ((int)$s['to_version'] !== (int)$s['from_version']) {
         if (val("SELECT COUNT(*) FROM task_files WHERE task_id = ? AND version = ? AND kind = 'art'", [$t['id'], $s['to_version']])) $s['blocked'] = 'The designer has already uploaded version ' . (int)$s['to_version'] . '. Delete those files first if you still want to undo.';
