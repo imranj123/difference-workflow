@@ -63,52 +63,7 @@ page_start('Board', 'board');
 
 <?php
 // One job card; the board columns (grid) and the list rows use the same markup.
-$card = function (array $t, string $key) use ($u): string {
-    [$due, $dk] = due_info($t['due_date'], $t['stage']);
-    $live = $t['stage'] !== 'posted';
-    $urgent = (int)$t['urgent'] && $live;
-    $mine = waiting_on_me($t, $u);
-    $dueAt = $t['due_date'] ? strtotime($t['due_date'] . ' ' . cfg('due_time', '18:00')) : null;
-    $left = $dueAt && $live ? $dueAt - time() : null;
-    $short = function (int $s): string { $a = abs($s); $d = intdiv($a, 86400); $h = intdiv($a % 86400, 3600); $m = intdiv($a % 3600, 60); return $d ? $d . ($d === 1 ? ' day' : ' days') : ($h ? $h . 'h' . ($h < 6 && $m ? ' ' . $m . 'm' : '') : max(1, $m) . 'm'); };
-    $when = $left === null ? '' : ($left < 0 ? $short($left) . ' late' : $short($left) . ' left');
-    $label = stage_label($t['stage'], (int)$t['is_print'] === 1, job_kind($t));
-    if ($urgent) { $st = 'Urgent' . ($when ? ' · ' . $when : ''); $tone = 'bad'; }
-    elseif ($mine) { $st = 'Your turn' . ($when ? ' · ' . $when : ''); $tone = $left !== null && $left < 0 ? 'bad' : 'hot'; }
-    elseif ($left !== null && $left < 0) { $st = $label . ' · ' . $when; $tone = 'bad'; }
-    elseif ($key === 'client' && $t['appr_all']) { $st = 'Client · ' . (int)$t['appr_yes'] . '/' . (task_rule($t) === 'any' ? '1' : (int)$t['appr_all']) . ' approved'; $tone = 'calm'; }
-    elseif ($key === 'posted') { $st = $label . ($t['posted_at'] ? ' · ' . date('j M', strtotime((string)$t['posted_at'])) : ''); $tone = 'calm'; }
-    else { $st = $label . ($when ? ' · ' . $when : ''); $tone = 'calm'; }
-    $steps = task_steps((int)$t['is_print'] === 1, is_internal($t));
-    $pi = array_search($t['stage'], $steps, true);
-    $pct = $t['stage'] === 'posted' ? 100 : (int)round(((int)$pi + .5) / max(1, count($steps)) * 100);
-    $kind = is_reel($t) ? (is_story_reel($t) ? 'Story reel' : 'Reel') : (is_blog($t) ? 'Blog' : ((int)$t['is_print'] ? 'Print' : (is_carousel($t) ? 'Carousel' : 'Post')));
-    // Preview: the newest artwork (a reel's cover image comes before its video)
-    $th = $t['thumb'] ? explode('|', (string)$t['thumb'], 3) : null;
-    $showThumb = $th && view_layout() !== 'list';
-    $isVid = $th && str_starts_with((string)$th[1], 'video/');
-    $artN = (int)$t['art_n'];
-    ob_start(); ?>
-          <a class="tcard tc2 tone-<?= $tone ?><?= view_layout() === 'list' ? ' qcard' : '' ?><?= $mine ? ' mine' : '' ?><?= $urgent ? ' urgent' : '' ?>" href="<?= h(url('task', ['id' => $t['id']])) ?>" style="--sc:<?= h(STAGE_COLORS[$t['stage']] ?? '#64748B') ?>">
-            <?php if ($showThumb): ?>
-              <span class="tc-thumb<?= is_reel($t) ? ' tall' : '' ?>"><img src="<?= h(rtrim((string)cfg('app_url'), '/') . '/thumb.php?id=' . (int)$th[0]) ?>" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('none')">
-                <?php if ($isVid || is_reel($t)): ?><span class="tc-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></span><?php endif; ?>
-                <?php if (is_carousel($t) && $artN > 1): ?><span class="tc-badge">1 / <?= $artN ?></span><?php endif; ?>
-                <?php if ((int)$th[2] !== (int)$t['version']): ?><span class="tc-badge old">v<?= (int)$th[2] ?></span><?php endif; ?>
-              </span>
-            <?php endif; ?>
-            <span class="tc-body">
-              <span class="tc-st"><span class="tc-dot"><?php if ($urgent): ?><i class="tc-ping"></i><?php endif; ?></span><span class="tc-stt"><?= h($st) ?></span><span class="tc-kind"><?= is_internal($t) ? 'Internal · ' : '' ?><?= $kind !== 'Post' ? h($kind) . ' ' : '' ?>v<?= (int)$t['version'] ?></span></span>
-              <strong><?= h($t['title']) ?></strong>
-              <?php if ($urgent && $t['urgent_note']): ?><span class="tc-note"><?= h(mb_strimwidth((string)$t['urgent_note'], 0, 60, '…')) ?></span><?php endif; ?>
-              <?php if ((int)$t['late_changes'] > 0): ?><span class="appr-mini late">Changed after approval ×<?= (int)$t['late_changes'] ?></span><?php endif; ?>
-              <span class="tc-meta2"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 18) ?><span class="tc-brand"><?= h($t['brand_name']) ?></span>
-                <?php if ($t['designer_name']): ?><?= avatar($t['designer_name'], 22) ?><?php endif; ?></span>
-            </span>
-            <span class="tc-prog" aria-hidden="true"><i style="width:<?= $pct ?>%"></i></span>
-          </a>
-<?php return (string)ob_get_clean();
-};
+$card = fn(array $t, string $key): string => job_card($t, $key, $u);
 ?>
 <?php if (view_layout() === 'list'): ?>
 <div class="layout-list board-list">

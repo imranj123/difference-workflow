@@ -1793,3 +1793,9 @@ details.fold[open]>summary{margin-bottom:12px}
 .qcard.tc2 .tc-body{padding:10px 13px 9px}
 @keyframes tc-ping{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.8);opacity:0}}
 @media (prefers-reduced-motion:no-preference){.tc-ping{animation:tc-ping 1.6s ease-out infinite}}
+.tc-quote{display:block;background:#F8FAFC;border:1px solid #EEF2F6;border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.45;color:#334155}
+.tc-quote b{color:#0F172A}
+.tc-plat{font-size:12px;color:#64748B;line-height:1.4}
+.queue .tcard.tc2{height:auto}
+.later-q .tcard.tc2{opacity:.85}
+.tc-body{flex:1}

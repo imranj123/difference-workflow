@@ -1,6 +1,6 @@
 <?php
 $u = require_role('admin', 'manager', 'designer');
-$all = rows('SELECT t.*, b.name brand_name, b.color brand_color, b.approval_rule brand_rule, d.name designer_name FROM tasks t JOIN brands b ON b.id = t.brand_id LEFT JOIN users d ON d.id = t.designer_id
+$all = rows('SELECT t.*, b.name brand_name, b.color brand_color, b.approval_rule brand_rule, d.name designer_name, ' . job_card_sql() . ' FROM tasks t JOIN brands b ON b.id = t.brand_id LEFT JOIN users d ON d.id = t.designer_id
     WHERE t.stage <> \'posted\' ORDER BY t.urgent DESC, (t.due_date IS NULL), t.due_date, t.id');
 $vt = view_type();
 if ($vt !== 'all') $all = array_values(array_filter($all, fn($t) => $t['job_type'] === $vt));
@@ -25,18 +25,9 @@ $sections = [
 ];
 $groups = [];
 foreach ($mine as $t) $groups[$t['stage'] === 'design' ? job_kind($t) : $t['stage']][] = $t;
-$card = function (array $t) use ($lastNote): string {
-    [$due, $dk] = due_info($t['due_date'], $t['stage']); $note = $t['version'] > 1 || in_array($t['stage'], ['design', 'printfile'], true) ? $lastNote($t) : null;
-    ob_start(); ?>
-    <a class="card qcard <?= $t['version'] > 1 && $t['stage'] === 'design' ? 'changes' : '' ?><?= (int)$t['urgent'] ? ' urgent' : '' ?>" href="<?= h(url('task', ['id' => $t['id']])) ?>">
-      <?php if ((int)$t['urgent']): ?><span class="urgent-tag">Urgent<?= $t['urgent_note'] ? ': ' . h($t['urgent_note']) : '' ?></span><?php endif; ?>
-      <div class="tc-top"><?= brand_tag($t) ?><span class="ver"><?= is_internal($t) ? '<span class="mini int">Internal</span> ' : '' ?><?= is_reel($t) ? '<span class="mini reel">Reel</span> ' : '' ?><?= is_blog($t) ? '<span class="mini blog">Blog</span> ' : '' ?><?= is_carousel($t) ? '<span class="mini fmt">Carousel' . ((int)$t['slide_count'] ? ' · ' . (int)$t['slide_count'] : '') . '</span> ' : '' ?><?= (int)$t['is_print'] ? '<span class="mini print">Print</span> ' : '' ?>v<?= (int)$t['version'] ?></span></div>
-      <strong><?= h($t['title']) ?></strong>
-      <?php if ($note): ?><p class="quote small"><b><?= h($note['actor']) ?>:</b> <?= h(mb_strimwidth($note['text'], 0, 160, '…')) ?></p><?php endif; ?>
-      <?= due_bar($t) ?>
-      <div class="tc-meta"><span class="due <?= $dk ?>"><?= h($due) ?></span><span class="muted"><?= h($t['platform'] ?? '') ?></span></div>
-    </a>
-<?php return (string)ob_get_clean();
+$card = function (array $t) use ($lastNote, $u): string {
+    $note = $t['version'] > 1 || in_array($t['stage'], ['design', 'printfile'], true) ? $lastNote($t) : null;
+    return job_card($t, $t['stage'], $u, $note, true, true);
 };
 ?>
 <?php if (!$mine): ?><div class="card"><p class="muted">Nothing needs you right now. New work shows up here and on WhatsApp.</p></div><?php endif; ?>
@@ -52,7 +43,5 @@ $card = function (array $t) use ($lastNote): string {
 </div>
 <?php if ($later): ?>
   <h2 class="sec">Assigned to you, with someone else now</h2>
-  <div class="queue"><?php foreach ($later as $t): ?>
-    <a class="card qcard quiet" href="<?= h(url('task', ['id' => $t['id']])) ?>"><div class="tc-top"><?= brand_tag($t) ?><span class="ver"><?= is_internal($t) ? '<span class="mini int">Internal</span> ' : '' ?><?= is_reel($t) ? '<span class="mini reel">Reel</span> ' : '' ?><?= is_blog($t) ? '<span class="mini blog">Blog</span> ' : '' ?><?= is_carousel($t) ? '<span class="mini fmt">Carousel' . ((int)$t['slide_count'] ? ' · ' . (int)$t['slide_count'] : '') . '</span> ' : '' ?><?= h(stage_label($t['stage'], (int)$t['is_print'] === 1, job_kind($t))) ?></span></div><strong><?= h($t['title']) ?></strong></a>
-  <?php endforeach; ?></div>
+  <div class="queue later-q"><?php foreach ($later as $t) echo job_card($t, $t['stage'], $u); ?></div>
 <?php endif; page_end();
