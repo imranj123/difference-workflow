@@ -37,7 +37,7 @@ function ai_read_request(string $text, array $images, int $brandHint = 0): array
         . "Rules:\n"
         . "- One job per separate piece of work the client asks for (e.g. '3 posts for the sale' is 3 jobs). Don't merge different pieces; don't split one piece.\n"
         . "- job_type: 'design' for static posts, carousels, stories, flyers and print; 'reel' for videos and reels; 'blog' for written articles.\n"
-        . "- format (design only): 'static', 'carousel' (several slides; give slide_count if stated) or 'print' (flyers, banners, brochures, anything printed; put size/paper/quantity in print_specs).\n"
+        . "- format: 'static', 'carousel' (several slides; give slide_count if stated) or 'print' (flyers, banners, brochures, anything printed; put size/paper/quantity in print_specs). For reels: 'story' if the video is for stories or status, otherwise leave it empty.\n"
         . "- platforms: choose only from this list. Design: $designP. Reels: $reelP. If the client doesn't say, leave it empty.\n"
         . "- title: short and specific, like 'Christmas offer post' or 'Poya day greeting'. Not a sentence.\n"
         . "- brief: what the client asked for, in clear plain English for the designer: the key message, offer details, prices, dates, text that must appear, colours or references they mentioned. Keep the client's exact wording for any text to put on the design. Don't invent anything the client didn't say.\n"
@@ -56,7 +56,7 @@ function ai_read_request(string $text, array $images, int $brandHint = 0): array
             'brief' => ['type' => 'string'],
             'caption' => ['type' => 'string'],
             'job_type' => ['type' => 'string', 'enum' => ['design', 'reel', 'blog']],
-            'format' => ['type' => 'string', 'enum' => ['static', 'carousel', 'print']],
+            'format' => ['type' => 'string', 'enum' => ['static', 'carousel', 'print', 'story']],
             'slide_count' => ['type' => 'integer'],
             'print_specs' => ['type' => 'string'],
             'platforms' => ['type' => 'array', 'items' => ['type' => 'string']],
@@ -107,7 +107,7 @@ function ai_openai_call(string $system, string $text, array $images, array $bran
     $job = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
         'brand_id' => ['type' => 'integer', 'enum' => $brandIds], 'title' => ['type' => 'string'], 'brief' => ['type' => 'string'],
         'caption' => $nullable('string'), 'job_type' => ['type' => 'string', 'enum' => ['design', 'reel', 'blog']],
-        'format' => ['type' => ['string', 'null'], 'enum' => ['static', 'carousel', 'print', null]], 'slide_count' => $nullable('integer'),
+        'format' => ['type' => ['string', 'null'], 'enum' => ['static', 'carousel', 'print', 'story', null]], 'slide_count' => $nullable('integer'),
         'print_specs' => $nullable('string'), 'platforms' => ['type' => 'array', 'items' => ['type' => 'string']],
         'due_date' => $nullable('string'), 'urgent' => ['type' => 'boolean'], 'urgent_note' => $nullable('string'),
     ]];
@@ -165,7 +165,7 @@ function ai_make_jobs(array $u, array $jobs, string $original): array {
             'brief' => trim((string)($j['brief'] ?? '')), 'caption' => trim((string)($j['caption'] ?? '')),
             'platform' => $type === 'blog' ? 'Website blog' : ($isPrint ? 'Print' : implode(', ', $plats)),
             'due_date' => $due, 'designer_id' => 0, 'job_type' => $type,
-            'design_format' => $fmt === 'carousel' ? 'carousel' : 'static', 'slide_count' => (int)($j['slide_count'] ?? 0),
+            'design_format' => $fmt === 'carousel' ? 'carousel' : 'static', 'reel_format' => $fmt === 'story' ? 'story' : 'reel', 'slide_count' => (int)($j['slide_count'] ?? 0),
             'is_print' => $isPrint, 'print_specs' => $isPrint ? mb_substr(trim((string)($j['print_specs'] ?? '')), 0, 255) : '',
             'internal' => $internal, 'send' => true, 'source_message_id' => null,
             'urgent' => !empty($j['urgent']), 'urgent_note' => !empty($j['urgent']) ? mb_substr(trim((string)($j['urgent_note'] ?? '')), 0, 255) : '',

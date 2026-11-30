@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 41) return;
+    if ($v >= 42) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -430,6 +430,9 @@ function migrate(): void {
     if (!$has('tasks', 'undo_json')) db()->exec('ALTER TABLE tasks ADD COLUMN undo_json TEXT NULL');
     if (!$has('events', 'undone')) db()->exec('ALTER TABLE events ADD COLUMN undone TINYINT(1) NOT NULL DEFAULT 0');
     set_setting('schema_version', '41');
+    // v42: story reels
+    db()->exec("ALTER TABLE tasks MODIFY design_format ENUM('static','carousel','story') NULL");
+    set_setting('schema_version', '42');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -518,7 +521,7 @@ function create_task(array $u, array $d): int {
         $d['brand_id'], $d['title'], $d['brief'], $d['caption'], $d['platform'], $d['due_date'] ?: null, $stage, !empty($d['is_print']) ? 1 : 0, ($d['print_specs'] ?? '') ?: null, $d['designer_id'] ?: null, $u['id'], $d['source_message_id'] ?: null,
     ]);
     $id = (int)db()->lastInsertId();
-    if (in_array($d['job_type'] ?? '', ['reel', 'blog'], true)) q('UPDATE tasks SET job_type = ? WHERE id = ?', [$d['job_type'], $id]);
+    if (in_array($d['job_type'] ?? '', ['reel', 'blog'], true)) q('UPDATE tasks SET job_type = ?, design_format = ? WHERE id = ?', [$d['job_type'], ($d['job_type'] === 'reel' && ($d['reel_format'] ?? '') === 'story') ? 'story' : null, $id]);
     elseif (empty($d['is_print']) && ($d['job_type'] ?? 'design') === 'design') q('UPDATE tasks SET design_format = ?, slide_count = ? WHERE id = ?', [($d['design_format'] ?? '') === 'carousel' ? 'carousel' : 'static', ($d['design_format'] ?? '') === 'carousel' ? (max(0, min(20, (int)($d['slide_count'] ?? 0))) ?: null) : null, $id]);
     if (!empty($d['internal'])) q('UPDATE tasks SET is_internal = 1 WHERE id = ?', [$id]);
     if (!empty($d['urgent'])) q('UPDATE tasks SET urgent = 1, urgent_note = ? WHERE id = ?', [($d['urgent_note'] ?? '') ?: null, $id]);
@@ -1057,6 +1060,10 @@ function do_action(array $t, array $u, string $act, array $in): string {
             if ($newWorker && $newWorker !== (int)$t['designer_id'] && in_array($t['stage'], ['design', 'printfile'], true)) work_log((int)$t['id'], $newWorker, 'assigned', (int)$t['version']);
             if (in_array($in['job_type'] ?? '', ['design', 'reel'], true)) q('UPDATE tasks SET job_type = ? WHERE id = ?', [$in['job_type'], $t['id']]);
             // One "Type" picker: static, carousel, print or reel
+            if (in_array($in['kind'] ?? '', ['static', 'carousel', 'print', 'reel', 'story', 'blog'], true)) {
+                $k = $in['kind'];
+                if ($k === 'story') { q("UPDATE tasks SET job_type = 'reel', is_print = 0, design_format = 'story', slide_count = NULL, print_specs = NULL WHERE id = ?", [$t['id']]); $k = ''; }
+            }
             if (in_array($in['kind'] ?? '', ['static', 'carousel', 'print', 'reel', 'blog'], true)) {
                 $k = $in['kind'];
                 $in['is_print'] = $k === 'print' ? 1 : 0;

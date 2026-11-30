@@ -10,7 +10,7 @@ if (is_post()) {
     $d = [
         'brand_id' => (int)post('brand_id'), 'title' => mb_substr(post('title'), 0, 200), 'brief' => post('brief'), 'caption' => post('caption'),
         'platform' => platforms_from_post((array)($_POST['platforms'] ?? []), post('platform_other')), 'due_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : '',
-        'designer_id' => (int)post('designer_id'), 'job_type' => in_array(post('job_type'), ['reel', 'blog'], true) ? post('job_type') : 'design', 'design_format' => post('design_format') === 'carousel' ? 'carousel' : 'static', 'slide_count' => (int)post('slide_count'), 'is_print' => post('is_print') === '1', 'urgent' => post('urgent') === '1', 'urgent_note' => mb_substr(post('urgent_note'), 0, 255), 'print_specs' => mb_substr(post('print_specs'), 0, 255), 'source_message_id' => (int)post('msg'), 'send' => post('go') !== 'save',
+        'designer_id' => (int)post('designer_id'), 'job_type' => in_array(post('job_type'), ['reel', 'blog'], true) ? post('job_type') : 'design', 'reel_format' => post('reel_format') === 'story' ? 'story' : 'reel', 'design_format' => post('design_format') === 'carousel' ? 'carousel' : 'static', 'slide_count' => (int)post('slide_count'), 'is_print' => post('is_print') === '1', 'urgent' => post('urgent') === '1', 'urgent_note' => mb_substr(post('urgent_note'), 0, 255), 'print_specs' => mb_substr(post('print_specs'), 0, 255), 'source_message_id' => (int)post('msg'), 'send' => post('go') !== 'save',
     ];
     // Design jobs are either for social media or for print; reels are always social.
     $d['is_print'] = $d['job_type'] === 'design' && post('use_for') === 'print';
@@ -82,13 +82,18 @@ page_start('New request', 'board');
     <div class="type-pick">
       <?php $jt = post('job_type') ?: (in_array(view_type(), ['reel', 'blog'], true) ? view_type() : 'design'); ?>
       <label><input type="radio" name="job_type" value="design" <?= $jt === 'design' ? 'checked' : '' ?>><span>Design<small>Static posts, carousels, stories, print</small></span></label>
-      <label><input type="radio" name="job_type" value="reel" <?= $jt === 'reel' ? 'checked' : '' ?>><span>Reel<small>Video edit, cover and caption</small></span></label>
+      <label><input type="radio" name="job_type" value="reel" <?= $jt === 'reel' ? 'checked' : '' ?>><span>Reel<small>Video for the feed or for stories</small></span></label>
       <label><input type="radio" name="job_type" value="blog" <?= $jt === 'blog' ? 'checked' : '' ?>><span>Blog<small>Article for a website, written in the app</small></span></label>
     </div>
     <?php $uf = post('use_for') === 'print' ? 'print' : 'social'; ?>
     <div class="use-pick" id="usePick" role="radiogroup" aria-label="What the design is for">
       <label><input type="radio" name="use_for" value="social" <?= $uf === 'social' ? 'checked' : '' ?>><span>For social media</span></label>
       <label><input type="radio" name="use_for" value="print" <?= $uf === 'print' ? 'checked' : '' ?>><span>For print</span></label>
+    </div>
+    <?php $rf = post('reel_format') === 'story' ? 'story' : 'reel'; ?>
+    <div class="use-pick" id="reelPick" role="radiogroup" aria-label="Where the video goes">
+      <label><input type="radio" name="reel_format" value="reel" <?= $rf === 'reel' ? 'checked' : '' ?>><span>Reel (feed)</span></label>
+      <label><input type="radio" name="reel_format" value="story" <?= $rf === 'story' ? 'checked' : '' ?>><span>Story reel</span></label>
     </div>
     <div class="format-pick" id="formatPick">
       <?php $df = post('design_format') ?: 'static'; ?>

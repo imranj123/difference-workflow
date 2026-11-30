@@ -43,7 +43,7 @@ const PLATFORMS = [
         'YouTube thumbnail' => '1280 × 720 (16:9)', 'Website banner' => 'size in brief',
     ],
     'reel' => [
-        'Instagram reel' => '1080 × 1920 (9:16)', 'TikTok video' => '1080 × 1920 (9:16)', 'YouTube Short' => '1080 × 1920 (9:16)',
+        'Instagram reel' => '1080 × 1920 (9:16)', 'Instagram story (video)' => '1080 × 1920 (9:16), keep text out of the top and bottom 250 px', 'Facebook story (video)' => '1080 × 1920 (9:16)', 'WhatsApp status (video)' => '1080 × 1920 (9:16)', 'TikTok video' => '1080 × 1920 (9:16)', 'YouTube Short' => '1080 × 1920 (9:16)',
         'Facebook reel' => '1080 × 1920 (9:16)', 'YouTube video' => '1920 × 1080 (16:9)', 'Reel cover' => '1080 × 1920, safe area 1080 × 1350',
     ],
 ];
@@ -76,9 +76,10 @@ function platform_tags(?string $s): string {
 }
 
 function is_internal(array $t): bool { return (int)($t['is_internal'] ?? 0) === 1; }
+function is_story_reel(array $t): bool { return is_reel($t) && ($t['design_format'] ?? '') === 'story'; }
 function is_carousel(array $t): bool { return !is_reel($t) && ($t['design_format'] ?? '') === 'carousel'; }
 function format_label(array $t): string {
-    if (is_reel($t)) return 'Reel';
+    if (is_reel($t)) return is_story_reel($t) ? 'Story reel' : 'Reel';
     if (is_carousel($t)) return 'Carousel' . ((int)($t['slide_count'] ?? 0) ? ' · ' . (int)$t['slide_count'] . ' slides' : '');
     return ($t['design_format'] ?? '') === 'static' ? 'Static post' : '';
 }

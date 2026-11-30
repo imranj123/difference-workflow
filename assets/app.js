@@ -81,6 +81,7 @@
     const syncFmt = () => {
       const reel = val('job_type') !== 'design', print = !reel && val('use_for') === 'print';
       show($('#usePick'), !reel);
+      show($('#reelPick'), val('job_type') === 'reel');
       show(fp, !reel && !print);
       show($('#slidesN'), !reel && !print && val('design_format') === 'carousel');
       show($('#printSpecs'), print);

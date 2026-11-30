@@ -139,6 +139,7 @@ function social_schedule(array $t, array $u, string $when, array $targets, strin
     if (in_array('tt', $targets, true) && !$tta) throw new RuntimeException('This brand has no TikTok account connected.');
     if (in_array('ig', $targets, true) && !$igt) throw new RuntimeException('This brand has no Instagram account connected.');
     if (in_array('fb', $targets, true) && !$page) throw new RuntimeException('This brand has no Facebook Page connected.');
+    if (is_story_reel($t) && in_array('fb', $targets, true)) throw new RuntimeException('Facebook stories can\'t be posted from the app. Untick Facebook and post the story there by hand.');
     $files = current_files($t);
     if (!$files) throw new RuntimeException('There is no approved artwork to post.');
     if (count($files) > 10) throw new RuntimeException('Up to 10 files can go in one post.');
@@ -263,8 +264,10 @@ function social_step(array $p): void {
         q("UPDATE social_posts SET status = 'processing', updated_at = NOW() WHERE id = ?", [$p['id']]);
         if (count($media) === 1) {
             $m = $media[0];
-            $params = $m['video'] ? ['media_type' => 'REELS', 'video_url' => social_media_url($p['media_token'], 0), 'share_to_feed' => 'true'] : ['image_url' => social_media_url($p['media_token'], 0)];
-            $r = meta_call('POST', $ig . '/media', $params + ['caption' => $p['caption'], 'access_token' => $tok], 120);
+            $story = ($fmt = val('SELECT design_format FROM tasks WHERE id = ?', [$p['task_id']])) === 'story';
+            if ($story) $params = $m['video'] ? ['media_type' => 'STORIES', 'video_url' => social_media_url($p['media_token'], 0)] : ['media_type' => 'STORIES', 'image_url' => social_media_url($p['media_token'], 0)];
+            else $params = ($m['video'] ? ['media_type' => 'REELS', 'video_url' => social_media_url($p['media_token'], 0), 'share_to_feed' => 'true'] : ['image_url' => social_media_url($p['media_token'], 0)]) + ['caption' => $p['caption']];
+            $r = meta_call('POST', $ig . '/media', $params + ['access_token' => $tok], 120);
             $cid = (string)$r['id'];
         } else {
             $kids = [];

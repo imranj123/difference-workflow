@@ -102,7 +102,7 @@ page_start($t['title'], 'board');
     <div class="pills">
       <?php if ((int)$t['urgent'] && $t['stage'] !== 'posted'): ?><span class="urgent-tag big">Urgent<?= $t['urgent_note'] ? ': ' . h($t['urgent_note']) : '' ?></span><?php endif; ?>
       <?= stage_pill($t['stage'], $isPrint, job_kind($t)) ?>
-      <?php if ($isReel): ?><span class="tag reel">Reel</span><?php endif; ?><?php if ($isBlog): ?><span class="tag blog">Blog</span><?php endif; ?>
+      <?php if ($isReel): ?><span class="tag reel"><?= is_story_reel($t) ? 'Story reel' : 'Reel' ?></span><?php endif; ?><?php if ($isBlog): ?><span class="tag blog">Blog</span><?php endif; ?>
       <?php if ($isPrint): ?><span class="tag print">Print<?= $t['print_specs'] ? ' · ' . h($t['print_specs']) : '' ?></span><?php endif; ?>
       <?php if ($t['stage'] === 'posted' && $t['posted_at'] && strtotime($t['posted_at']) < time() - ARCHIVE_DAYS * 86400): ?><span class="tag">Archived</span><?php endif; ?>
       <?php if ((int)$t['late_changes'] > 0): ?><span class="tag late">Changed after approval ×<?= (int)$t['late_changes'] ?></span><?php endif; ?>
@@ -203,7 +203,7 @@ page_start($t['title'], 'board');
         <?php if (!drive_connected()): ?>
           <p class="flash err">Google Drive isn't connected yet<?= $role === 'admin' ? ': connect it in <a href="' . h(url('settings', ['tab' => 'integrations'])) . '">Settings</a>' : '. Ask your account lead to connect it' ?>.</p>
         <?php else: ?>
-          <label class="drop" for="upfile"><?= icon('upload', 20) ?><span><?= $isBlog ? 'Add images or the document (optional)' : ($isReel ? 'Upload the edited reel' : (is_carousel($t) ? 'Upload all the carousel slides' : 'Upload artwork')) ?><?= $isBlog ? '' : ' for version ' . (int)$t['version'] ?></span><small><?= $isBlog ? 'Featured image, photos for the post, or a Word/PDF version.' : '' ?><?= $isBlog ? '' : ($isReel ? 'MP4 or MOV, plus a cover image if you have one. Large videos go straight to Google Drive.' : (is_carousel($t) ? 'Pick all slides at once, in order (name them 01, 02, 03…). You can change the order after.' : 'Images, video or PDF. Saved to Google Drive.')) ?></small></label>
+          <label class="drop" for="upfile"><?= icon('upload', 20) ?><span><?= $isBlog ? 'Add images or the document (optional)' : ($isReel ? (is_story_reel($t) ? 'Upload the edited story' : 'Upload the edited reel') : (is_carousel($t) ? 'Upload all the carousel slides' : 'Upload artwork')) ?><?= $isBlog ? '' : ' for version ' . (int)$t['version'] ?></span><small><?= $isBlog ? 'Featured image, photos for the post, or a Word/PDF version.' : '' ?><?= $isBlog ? '' : ($isReel ? (is_story_reel($t) ? 'MP4 or MOV, 9:16. Large videos go straight to Google Drive.' : 'MP4 or MOV, plus a cover image if you have one. Large videos go straight to Google Drive.') : (is_carousel($t) ? 'Pick all slides at once, in order (name them 01, 02, 03…). You can change the order after.' : 'Images, video or PDF. Saved to Google Drive.')) ?></small></label>
           <input id="upfile" type="file" multiple accept="<?= $isBlog ? 'image/*,application/pdf,.doc,.docx,.txt,.md' : 'image/*,video/*,application/pdf' ?>" class="sr">
           <div class="up-list" aria-live="polite"></div>
         <?php endif; ?>
@@ -623,9 +623,9 @@ page_start($t['title'], 'board');
             <div class="field"><span class="lbl">Platforms</span><?= platform_picker((string)$t['platform'], 'epf') ?></div>
             <div class="grid2">
               <div class="field"><label for="e_due">Due date</label><input id="e_due" type="date" name="due_date" value="<?= h($t['due_date']) ?>"></div></div>
-            <?php $kind = $isBlog ? 'blog' : ($isReel ? 'reel' : ($isPrint ? 'print' : (is_carousel($t) ? 'carousel' : 'static'))); ?>
+            <?php $kind = $isBlog ? 'blog' : ($isReel ? (is_story_reel($t) ? 'story' : 'reel') : ($isPrint ? 'print' : (is_carousel($t) ? 'carousel' : 'static'))); ?>
             <div class="grid2"><div class="field"><label for="e_kind">Type</label><select id="e_kind" name="kind">
-              <?php foreach (['static' => 'Static post (social media)', 'carousel' => 'Carousel (social media)', 'print' => 'Print', 'reel' => 'Reel', 'blog' => 'Blog'] as $k => $v): ?><option value="<?= $k ?>" <?= $kind === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></div>
+              <?php foreach (['static' => 'Static post (social media)', 'carousel' => 'Carousel (social media)', 'print' => 'Print', 'reel' => 'Reel (feed)', 'story' => 'Story reel', 'blog' => 'Blog'] as $k => $v): ?><option value="<?= $k ?>" <?= $kind === $k ? 'selected' : '' ?>><?= $v ?></option><?php endforeach; ?></select></div>
               <div class="field"><label for="e_slides">Slides (carousel)</label><input id="e_slides" name="slide_count" type="number" min="2" max="20" value="<?= (int)$t['slide_count'] ?: '' ?>"></div></div>
             <div class="field"><label for="e_specs">Print specs</label><input id="e_specs" name="print_specs" maxlength="255" placeholder="A4, 300 gsm matte, 500 pcs" value="<?= h($t['print_specs']) ?>"></div>
             <div class="field"><label for="e_designer">Designer</label><select id="e_designer" name="designer_id"><option value="">Not assigned</option><?php foreach ($designers as $d): ?><option value="<?= $d['id'] ?>" <?= (int)$t['designer_id'] === (int)$d['id'] ? 'selected' : '' ?>><?= h(person_option_label($d)) ?></option><?php endforeach; ?></select></div>

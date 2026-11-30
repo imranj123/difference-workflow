@@ -111,7 +111,7 @@ function analytics_data(string $ym): array {
 
     $types = [];
     foreach (rows("SELECT job_type, design_format, is_print, is_internal FROM tasks WHERE created_at >= ? AND created_at < ?", [$s, $e]) as $x) {
-        $k = $x['job_type'] === 'reel' ? 'Reels' : ($x['job_type'] === 'blog' ? 'Blogs' : ((int)$x['is_print'] ? 'Print' : ($x['design_format'] === 'carousel' ? 'Carousels' : 'Static posts')));
+        $k = $x['job_type'] === 'reel' ? ($x['design_format'] === 'story' ? 'Story reels' : 'Reels') : ($x['job_type'] === 'blog' ? 'Blogs' : ((int)$x['is_print'] ? 'Print' : ($x['design_format'] === 'carousel' ? 'Carousels' : 'Static posts')));
         $types[$k] = ($types[$k] ?? 0) + 1;
         if ((int)$x['is_internal']) $types['Internal work (any type)'] = ($types['Internal work (any type)'] ?? 0) + 1;
     }
