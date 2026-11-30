@@ -56,13 +56,13 @@ if ($state === 'open' && $ok) {
                 case 'done':
                     $meta = drive_file_meta((string)($_POST['file_id'] ?? ''));
                     if (!$meta || !in_array(share_folder($s), $meta['parents'] ?? [], true)) $json(['error' => 'The file did not arrive. Please try again.'], 400);
-                    share_add_file($s, $meta, 'in', $who);
+                    share_add_file($s, $meta, 'in', $who); share_task_file($s, $meta);
                     $json(['ok' => true]);
                 case 'server':
                     $file = $_FILES['file'] ?? null;
                     if (!$file || $file['error'] !== UPLOAD_ERR_OK) $json(['error' => 'The file did not reach us (it may be too big). Try sending a link instead.'], 400);
                     $meta = drive_upload_to(share_folder($s), $file['tmp_name'], mb_substr((string)$file['name'], 0, 200), mime_content_type($file['tmp_name']) ?: 'application/octet-stream');
-                    share_add_file($s, $meta, 'in', $who);
+                    share_add_file($s, $meta, 'in', $who); share_task_file($s, $meta);
                     $json(['ok' => true]);
                 case 'finish':
                     $links = [];
@@ -72,6 +72,7 @@ if ($state === 'open' && $ok) {
                     if (!$n && !$links && $note === '') $json(['error' => 'Add a file, a link or a note first.'], 400);
                     q('INSERT INTO file_share_replies (share_id, name, note, links) VALUES (?, ?, ?, ?)', [$s['id'], $who, $note ?: null, $links ? json_encode($links, JSON_UNESCAPED_SLASHES) : null]);
                     share_received($s, $who, $n, count($links), $note);
+                    share_task_done(share_get((int)$s['id']));
                     $json(['ok' => true]);
             }
         } catch (Throwable $e) {

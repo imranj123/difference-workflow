@@ -357,6 +357,7 @@ page_start($t['title'], 'board');
       <div class="actions"><?= $act('approve_internal', icon('ok') . 'Approve, send to client', 'pri', $approvers ? '' : ' disabled') ?><?= $act('request_changes', 'Request changes', '') ?></div>
     <?php elseif ($t['stage'] === 'printfile' && does_the_work($t, $u)): ?>
       <h2>Print file</h2><p class="muted small">The client approved version <?= (int)$t['version'] ?>. Upload the print-ready file on the left, then confirm:</p>
+      <?php if ($upS = row("SELECT * FROM file_shares WHERE task_id = ? AND kind = 'request' AND status = 'open'", [$t['id']])): ?><p class="muted small">Or use the upload link (no checklist step): <a href="<?= h(share_link($upS)) ?>" target="_blank" rel="noopener">open the upload link</a></p><?php endif; ?>
       <?php if ($t['print_specs']): ?><p class="quote small"><b>Print specs:</b> <?= h($t['print_specs']) ?></p><?php endif; ?>
       <fieldset class="field checklist"><legend>Print checklist</legend>
         <?php foreach (['cmyk' => 'Colours are CMYK', 'bleed' => '3 mm bleed added', 'marks' => 'Crop marks included', 'fonts' => 'Fonts outlined or embedded', 'size' => 'Correct final size and resolution (300 dpi)'] as $k => $lab): ?>
@@ -367,7 +368,7 @@ page_start($t['title'], 'board');
       <div class="actions"><?= $act('submit_print', icon('ok') . 'Submit print file', 'pri', $prints ? '' : ' disabled title="Upload the print file first"') ?></div>
     <?php elseif ($t['stage'] === 'ready' && $isPrint && in_array($role, ['admin', 'manager'], true)): ?>
       <?php if ($isInternal): ?><h2>Print file ready</h2><p class="muted small">Internal work: check the print file on the left, then mark it final.</p>
-      <?php else: ?><h2>Send print file to client</h2><p class="muted small">Creates a download link for the client with the print file (and its Google Drive link).</p><?php endif; ?>
+      <?php else: ?><h2>Send print file to client</h2><p class="muted small">Creates a secure download link with an access code for the client.</p><?php endif; ?>
       <div class="field"><label for="note">Note (optional, or what's wrong if sending back)</label><textarea id="note" name="note" rows="2"></textarea></div>
       <div class="actions"><?= $act('deliver', $isInternal ? icon('ok') . 'Mark as final' : icon('link') . 'Send print file to client') ?><?= $act('print_back', 'Back to designer', '') ?></div>
     <?php elseif ($t['stage'] === 'ready' && in_array($role, ['admin', 'manager'], true)): ?>
@@ -462,7 +463,19 @@ page_start($t['title'], 'board');
       <div class="card wait-card"><span class="wait-ico" aria-hidden="true"><?= icon('event', 18) ?></span><div><b>Waiting on <?= h(who_owns($t)) ?></b><span class="muted small">In this step <?= h(ago($t['stage_since'])) ?>. Nothing for you to do right now.</span></div></div>
     <?php endif; ?>
 
-    <?php if ($isPrint && $t['stage'] === 'posted' && $t['delivery_token'] && $role !== 'designer'): $dl = delivery_link($t['delivery_token']); $wa = 'https://wa.me/?text=' . rawurlencode("Hi, the print-ready file for \"{$t['title']}\" is here: $dl"); ?>
+    <?php $prShare = $isPrint && $role !== 'designer' ? row("SELECT id FROM file_shares WHERE task_id = ? AND kind = 'send'", [$t['id']]) : null;
+    if ($prShare && in_array($t['stage'], ['posted'], true)): $ps = share_get((int)$prShare['id']); $pc = share_code($ps); $pl = share_link($ps);
+      $pwa = 'https://wa.me/' . ($ps['recipient_phone'] ? (wa_phone((string)$ps['recipient_phone']) ?? '') : '') . '?text=' . rawurlencode(($ps['recipient_name'] ? 'Hi ' . $ps['recipient_name'] . ', ' : 'Hi, ') . 'the print-ready file for "' . $t['title'] . '" is here: ' . $pl . ($pc ? "\nAccess code: $pc" : '')); ?>
+      <section class="card pc sh-send">
+        <div class="pc-head"><div class="grow"><h2>Client download link</h2><p class="muted small"><?= $ps['downloads'] ? 'Downloaded ' . (int)$ps['downloads'] . ' time' . ((int)$ps['downloads'] === 1 ? '' : 's') : ($ps['opened_at'] ? 'Opened ' . h(ago($ps['opened_at'])) . ', not downloaded yet' : 'Not opened yet') ?></p></div></div>
+        <div class="pc-sec">
+          <div class="link-row"><input readonly value="<?= h($pl) ?>" aria-label="Client download link"><button type="button" class="btn sm" data-copy="<?= h($pl) ?>"><?= icon('link', 14) ?>Copy</button></div>
+          <?php if ($pc): ?><div class="sh-codebox"><span>Access code</span><b><?= h(substr($pc, 0, 3) . ' ' . substr($pc, 3)) ?></b><button type="button" class="btn sm" data-copy="<?= h($pc) ?>">Copy</button></div><?php endif; ?>
+          <a class="btn wa" target="_blank" rel="noopener" href="<?= h($pwa) ?>">Send on WhatsApp<?= $pc ? ' (with the code)' : '' ?></a>
+          <p class="muted small"><a href="<?= h(url('files', ['id' => $ps['id']])) ?>">Manage this link</a> (close it, add days, new code).</p>
+        </div>
+      </section>
+    <?php elseif ($isPrint && $t['stage'] === 'posted' && $t['delivery_token'] && $role !== 'designer'): $dl = delivery_link($t['delivery_token']); $wa = 'https://wa.me/?text=' . rawurlencode("Hi, the print-ready file for \"{$t['title']}\" is here: $dl"); ?>
       <section class="card">
         <h2>Client download link</h2>
         <p class="muted small"><?= $t['delivery_opened_at'] ? 'Opened by the client ' . h(nice_time($t['delivery_opened_at'])) : 'Not opened yet' ?></p>
