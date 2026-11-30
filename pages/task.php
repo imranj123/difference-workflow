@@ -56,7 +56,7 @@ $voice = function ($fid) use ($fileMime) {
     if (str_starts_with((string)($fileMime[$fid] ?? ''), 'image/')) return '<a class="markup-img" href="' . $src . '" target="_blank" rel="noopener"><img src="' . $src . '" alt="Marked-up design or screenshot" loading="lazy"></a>';
     return '<audio class="vnote" controls preload="none" src="' . $src . '"></audio>';
 };
-$notes = array_filter($events, fn($e) => $e['kind'] === 'note');
+$notes = array_filter($events, fn($e) => $e['kind'] === 'note' && empty($e['undone']));
 // Change notes belong to the version they were asked on: from that version's first upload until the next version's.
 $vStart = [];
 foreach (rows("SELECT version, MIN(created_at) s FROM task_files WHERE task_id = ? AND kind = 'art' GROUP BY version", [$t['id']]) as $r) $vStart[(int)$r['version']] = strtotime((string)$r['s']);
@@ -459,6 +459,26 @@ page_start($t['title'], 'board');
         <?php if ($t['pz_error']): ?><p class="small err-t">Not posted: <?= h((string)$t['pz_error']) ?></p><?php endif; ?>
       </section>
     <?php endif; ?>
+    <?php $undo = in_array($role, ['admin', 'manager'], true) ? undo_info($t) : null; if ($undo): $uLabel = stage_label((string)$undo['from_stage'], $isPrint, $isBlog ? 'blog' : ($isReel ? 'reel' : false)); ?>
+      <section class="card pc undo-card">
+        <details class="fold"><summary><span><h2>Changes asked by mistake?</h2>
+          <span class="muted small"><?= h($undo['by']) ?> asked for changes <?= h(ago($undo['at'])) ?>. You can undo it.</span></span></summary>
+          <?php if ($undo['blocked'] !== ''): ?>
+            <p class="small err-t"><?= h($undo['blocked']) ?></p>
+          <?php else: ?>
+            <p class="small">This puts the job back to <b><?= h($uLabel) ?></b> as version <?= (int)$undo['from_version'] ?>, the way it was before.</p>
+            <ul class="small undo-list">
+              <?php if ((int)$undo['to_version'] !== (int)$undo['from_version']): ?><li>The designer is told there are no changes to do.</li><?php endif; ?>
+              <?php if ($undo['from_stage'] === 'client'): ?><li>The client links work again, so the client can approve on the same link.</li><?php endif; ?>
+              <?php if (!empty($undo['social'])): ?><li>Posts that were stopped are scheduled again if their time hasn't passed.</li><?php endif; ?>
+              <?php if (!empty($undo['had_pz'])): ?><li>The PostZen post was removed, so you'll need to schedule it again.</li><?php endif; ?>
+              <li>The change notes stay in the activity, marked as undone.</li>
+            </ul>
+            <form method="post" class="actions"><?= csrf_field() ?><?= $act('undo_changes', icon('back') . 'Undo the change request', '', ' data-confirm="Undo the change request and put it back to version ' . (int)$undo['from_version'] . '?"') ?></form>
+          <?php endif; ?>
+        </details>
+      </section>
+    <?php endif; ?>
     <?php if (!$panel && $t['stage'] !== 'posted'): ?>
       <div class="card wait-card"><span class="wait-ico" aria-hidden="true"><?= icon('event', 18) ?></span><div><b>Waiting on <?= h(who_owns($t)) ?></b><span class="muted small">In this step <?= h(ago($t['stage_since'])) ?>. Nothing for you to do right now.</span></div></div>
     <?php endif; ?>
@@ -648,7 +668,7 @@ page_start($t['title'], 'board');
       <form method="post" class="comment"><?= csrf_field() ?><label for="c_note" class="sr">Add a comment</label><input id="c_note" name="note" placeholder="Add a comment for the team"><?= $act('comment', 'Post', '') ?></form>
       <ol class="activity">
         <?php foreach ($events as $e): ?>
-          <li><?= avatar($e['actor'], 28) ?><div><div><b><?= h($e['actor']) ?></b> <?= $e['kind'] === 'note' ? ($e['file_id'] && $e['text'] === 'Voice note' ? '<span class="muted">sent a voice note</span>' : ($e['file_id'] && $e['text'] === 'Marked-up design' ? '<span class="muted">drew on the design</span>' : '<span class="muted">wrote:</span> ' . h($e['text']))) : h($e['text']) ?></div><?= $voice($e['file_id']) ?><small><?= h(nice_time($e['created_at'])) ?></small></div></li>
+          <li><?= avatar($e['actor'], 28) ?><div><div><b><?= h($e['actor']) ?></b> <?= $e['kind'] === 'note' ? ($e['file_id'] && $e['text'] === 'Voice note' ? '<span class="muted">sent a voice note</span>' : ($e['file_id'] && $e['text'] === 'Marked-up design' ? '<span class="muted">drew on the design</span>' : '<span class="muted">wrote:</span> ' . h($e['text']))) . (!empty($e['undone']) ? ' <span class="tag undone-tag">undone</span>' : '') : h($e['text']) ?></div><?= $voice($e['file_id']) ?><small><?= h(nice_time($e['created_at'])) ?></small></div></li>
         <?php endforeach; ?>
       </ol>
     </section>

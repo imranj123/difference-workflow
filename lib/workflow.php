@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 40) return;
+    if ($v >= 41) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -426,6 +426,10 @@ function migrate(): void {
     // v40: file shares linked to a job (print file upload link and client download link)
     if (!$has('file_shares', 'task_id')) db()->exec('ALTER TABLE file_shares ADD COLUMN task_id INT NULL, ADD KEY (task_id)');
     set_setting('schema_version', '40');
+    // v41: undo a change request
+    if (!$has('tasks', 'undo_json')) db()->exec('ALTER TABLE tasks ADD COLUMN undo_json TEXT NULL');
+    if (!$has('events', 'undone')) db()->exec('ALTER TABLE events ADD COLUMN undone TINYINT(1) NOT NULL DEFAULT 0');
+    set_setting('schema_version', '41');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -573,6 +577,72 @@ function forward_approval(array $a, array $t, string $toName, string $toPhone, s
     return $new;
 }
 
+// ---- Undo a change request ----
+// Before a job is sent back for changes, remember where it was, so a manager can put it back if the changes were asked by mistake.
+function undo_remember(array $t, string $kind, string $toStage, int $toVersion, string $by): void {
+    $id = (int)$t['id'];
+    $snap = [
+        'kind' => $kind, 'by' => $by, 'at' => date('Y-m-d H:i:s'),
+        'from_stage' => (string)$t['stage'], 'from_version' => (int)$t['version'], 'from_since' => (string)$t['stage_since'],
+        'to_stage' => $toStage, 'to_version' => $toVersion,
+        'approvals' => array_map('intval', array_column(rows("SELECT id FROM approvals WHERE task_id = ? AND status = 'pending'", [$id]), 'id')),
+        'delivery_token' => $t['delivery_token'] ?? null,
+        'social' => function_exists('social_target_name') ? array_map('intval', array_column(rows("SELECT id FROM social_posts WHERE task_id = ? AND status = 'scheduled'", [$id]), 'id')) : [],
+        'had_pz' => !empty($t['pz_post_id']) && in_array((string)$t['pz_status'], ['', 'scheduled'], true),
+        'work_log' => (int)val('SELECT COALESCE(MAX(id), 0) FROM work_log'),
+        'events' => (int)val('SELECT COALESCE(MAX(id), 0) FROM events WHERE task_id = ?', [$id]),
+    ];
+    q('UPDATE tasks SET undo_json = ? WHERE id = ?', [json_encode($snap), $id]);
+}
+// The saved state, if the job is still exactly where the change request left it (and nothing new was uploaded).
+function undo_info(array $t): ?array {
+    if (empty($t['undo_json'])) return null;
+    $s = json_decode((string)$t['undo_json'], true);
+    if (!is_array($s) || $t['stage'] !== $s['to_stage'] || (int)$t['version'] !== (int)$s['to_version']) return null;
+    $s['blocked'] = '';
+    if ((int)$s['to_version'] !== (int)$s['from_version']) {
+        if (val("SELECT COUNT(*) FROM task_files WHERE task_id = ? AND version = ? AND kind = 'art'", [$t['id'], $s['to_version']])) $s['blocked'] = 'The designer has already uploaded version ' . (int)$s['to_version'] . '. Delete those files first if you still want to undo.';
+        elseif (val('SELECT COUNT(*) FROM blog_versions WHERE task_id = ? AND version = ?', [$t['id'], $s['to_version']])) $s['blocked'] = 'Version ' . (int)$s['to_version'] . ' has already been written.';
+    }
+    return $s;
+}
+function undo_changes(array $t, array $u): string {
+    $s = undo_info($t);
+    if (!$s) throw new RuntimeException('This change request can no longer be undone. The job has moved on.');
+    if ($s['blocked'] !== '') throw new RuntimeException($s['blocked']);
+    $id = (int)$t['id']; $title = '"' . short($t['title']) . '"'; $link = url('task', ['id' => $id]);
+    $from = (string)$s['from_stage'];
+    q('UPDATE tasks SET version = ?, stage = ?, stage_since = ?, undo_json = NULL WHERE id = ?', [(int)$s['from_version'], $from, $s['from_since'] ?: date('Y-m-d H:i:s'), $id]);
+    if ($s['kind'] === 'late') q('UPDATE tasks SET late_changes = GREATEST(late_changes - 1, 0), delivery_token = COALESCE(delivery_token, ?) WHERE id = ?', [$s['delivery_token'], $id]);
+    // Reopen the client links that were open, and the one that asked for changes.
+    $reopen = array_map('intval', (array)$s['approvals']);
+    if ($reopen) q("UPDATE approvals SET status = 'pending', responded_at = NULL, comment = NULL, voice_file_id = NULL WHERE task_id = ? AND id IN (" . implode(',', $reopen) . ')', [$id]);
+    // The change notes stay in the activity, marked as undone, and drop out of "Changes asked".
+    q("UPDATE events SET undone = 1 WHERE task_id = ? AND id > ? AND kind = 'note'", [$id, (int)$s['events']]);
+    // Don't count the change in the designer's numbers.
+    q("DELETE FROM work_log WHERE task_id = ? AND id > ? AND kind IN ('changes','assigned')", [$id, (int)$s['work_log']]);
+    // Scheduled posts that were stopped: put back the ones that are still in the future.
+    $back = []; $missed = [];
+    foreach (array_map('intval', (array)$s['social']) as $sid) {
+        $sp = row("SELECT * FROM social_posts WHERE id = ? AND task_id = ? AND status = 'canceled'", [$sid, $id]);
+        if (!$sp) continue;
+        $name = function_exists('social_target_name') ? social_target_name((string)$sp['target']) : 'Post';
+        if (strtotime((string)$sp['scheduled_for']) > time() + 60) { q("UPDATE social_posts SET status = 'scheduled', updated_at = NOW() WHERE id = ?", [$sid]); $back[] = $name . ' (' . date('j M, g:i a', strtotime((string)$sp['scheduled_for'])) . ')'; }
+        else $missed[] = $name;
+    }
+    $label = stage_label($from, (int)$t['is_print'] === 1, is_blog($t) ? 'blog' : (is_reel($t) ? 'reel' : false));
+    log_event($id, $u, 'undid the change request from ' . $s['by'] . ' (back to version ' . (int)$s['from_version'] . ', ' . strtolower($label) . ')');
+    if ((int)$t['designer_id'] && (int)$s['to_version'] !== (int)$s['from_version']) alert_user(user_get((int)$t['designer_id']), "No changes needed on $title after all: " . $u['name'] . " undid the change request. $link", $id);
+    alert_role('manager', $u['name'] . " undid the change request on $title. It's back to: $label. $link", $id, (int)$u['id']);
+    if ($u['role'] !== 'admin') alert_role('admin', $u['name'] . " undid the change request on $title. It's back to: $label. $link", $id);
+    $msg = 'Undone. It\'s back to version ' . (int)$s['from_version'] . ' (' . strtolower($label) . ').';
+    if ($reopen && $from === 'client') $msg .= ' The client links work again.';
+    if ($back) $msg .= ' Scheduled again: ' . implode(', ', $back) . '.';
+    if ($missed) $msg .= ' Its posting time has passed for ' . implode(', ', $missed) . ': schedule it again.';
+    if (!empty($s['had_pz'])) $msg .= ' The PostZen post was removed: schedule it again.';
+    return $msg;
+}
+
 // When an approved post is changed, stop any posting that hasn't happened yet. Returns what was stopped and what is already live.
 function pull_back_posting(array $t, string $by): array {
     $id = (int)$t['id']; $stopped = []; $live = []; $busy = [];
@@ -602,6 +672,7 @@ function late_change(array $t, ?array $u, string $who, string $comment, ?int $vo
     $id = (int)$t['id'];
     $title = '"' . short($t['title']) . '"';
     $link = url('task', ['id' => $id]);
+    undo_remember($t, 'late', $direct ? 'design' : 'brief', (int)$t['version'] + 1, $who);
     $pb = pull_back_posting($t, 'Workflow (changes asked after approval)');
     q("UPDATE approvals SET status = 'closed' WHERE task_id = ? AND status = 'pending'", [$id]);
     q('UPDATE tasks SET version = version + 1, late_changes = late_changes + 1, delivery_token = NULL WHERE id = ?', [$id]);
@@ -690,6 +761,7 @@ function do_action(array $t, array $u, string $act, array $in): string {
         case 'request_changes':
             if (!can_review($t, $u)) throw new RuntimeException('Only the account lead or this brand\'s manager can review it.'); $at('review');
             if (!$note) throw new RuntimeException('Add a note saying what should change.');
+            undo_remember($t, 'review', 'design', (int)$t['version'] + 1, $u['name']);
             q('UPDATE tasks SET version = version + 1 WHERE id = ?', [$t['id']]);
             set_stage($t['id'], 'design');
             log_event($t['id'], $u, 'asked for changes (now version ' . ($t['version'] + 1) . ')');
@@ -761,6 +833,8 @@ function do_action(array $t, array $u, string $act, array $in): string {
             // Something needs fixing after internal approval: take it back before (or after) the client sees it.
             $need('admin', 'manager'); $at('client');
             if (!$note) throw new RuntimeException('Write what needs to change.');
+            $toReview = ($in['to'] ?? '') === 'review' && can_review($t, $u);
+            undo_remember($t, 'pull_back', $toReview ? 'review' : 'design', (int)$t['version'] + ($toReview ? 0 : 1), $u['name']);
             $wasSent = (bool)val("SELECT COUNT(*) FROM approvals WHERE task_id = ? AND version = ? AND forwarded_from IS NULL AND status = 'pending' AND sent_at IS NOT NULL", [$t['id'], $t['version']]);
             q("UPDATE approvals SET status = 'closed' WHERE task_id = ? AND status = 'pending'", [$t['id']]);
             if (($in['to'] ?? '') === 'review' && can_review($t, $u)) {
@@ -851,6 +925,10 @@ function do_action(array $t, array $u, string $act, array $in): string {
             if (!$note) throw new RuntimeException('Write your answer first.');
             answer_question($t, $u, (int)($in['qid'] ?? 0), $note);
             return 'Answer sent.';
+
+        case 'undo_changes':
+            $need('admin', 'manager');
+            return undo_changes($t, $u);
 
         case 'note_ok':
             $need('admin', 'manager');
@@ -1012,6 +1090,7 @@ function respond_approval(array $a, string $decision, string $comment, string $n
         alert_role('manager', "$name approved $title. Still waiting for " . count($left) . ' more. ' . $link, (int)$t['id']);
         return 'partial';
     }
+    undo_remember($t, 'client', 'design', (int)$t['version'] + 1, $name);
     q("UPDATE approvals SET status = 'changes', comment = ?, voice_file_id = ?, responded_at = NOW() WHERE id = ?", [$comment ?: null, $voiceId, $a['id']]);
     q("UPDATE approvals SET status = 'closed' WHERE task_id = ? AND status = 'pending'", [$t['id']]);
     q('UPDATE tasks SET version = version + 1 WHERE id = ?', [$t['id']]);
