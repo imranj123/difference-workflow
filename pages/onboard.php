@@ -1,6 +1,6 @@
 <?php
 // Client onboarding: draft the agreement → we sign and send → client signs → PDF emailed → set up the brand.
-$u = require_role('admin', 'manager');
+$u = require_role('admin');
 $isAdmin = $u['role'] === 'admin';
 $id = (int)(post('id') ?: get('id'));
 $a = $id ? agreement_get($id) : null;
