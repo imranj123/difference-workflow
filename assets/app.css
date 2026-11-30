@@ -1799,3 +1799,14 @@ details.fold[open]>summary{margin-bottom:12px}
 .queue .tcard.tc2{height:auto}
 .later-q .tcard.tc2{opacity:.85}
 .tc-body{flex:1}
+/* List view of the new cards: one row each, progress bar along the bottom */
+.layout-list .qcard.tc2{display:block;padding:0}
+.layout-list .qcard.tc2 .tc-body{display:grid;grid-template-columns:260px minmax(0,1fr) minmax(160px,240px);align-items:center;column-gap:18px;row-gap:3px;padding:10px 16px}
+.layout-list .qcard.tc2 .tc-st{grid-column:1;grid-row:1}
+.layout-list .qcard.tc2 strong{grid-column:2;grid-row:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layout-list .qcard.tc2 .tc-meta2{grid-column:3;grid-row:1;margin:0}
+.layout-list .qcard.tc2 .tc-body>:not(.tc-st):not(strong):not(.tc-meta2){grid-column:2}
+@media (max-width:760px){
+  .layout-list .qcard.tc2 .tc-body{grid-template-columns:minmax(0,1fr)}
+  .layout-list .qcard.tc2 .tc-st,.layout-list .qcard.tc2 strong,.layout-list .qcard.tc2 .tc-meta2,.layout-list .qcard.tc2 .tc-body>*{grid-column:1;grid-row:auto}
+}
