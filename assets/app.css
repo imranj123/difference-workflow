@@ -1815,3 +1815,8 @@ details.fold[open]>summary{margin-bottom:12px}
 .btn.busy{opacity:.8;cursor:progress}
 @media (prefers-reduced-motion:no-preference){.btn.busy::before{content:"";width:14px;height:14px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* Board columns: the grid track sets the width, so columns can never overlap */
+.board{grid-auto-columns:250px}
+.board .col{width:auto;min-width:0}
+@media (max-width:900px){.board{grid-auto-columns:min(82vw,300px)}}
+@media (min-width:1800px){.board{grid-auto-columns:auto}}
