@@ -207,6 +207,7 @@ function job_card(array $t, string $key, array $u, ?array $note = null, bool $pl
             <span class="tc-body">
               <span class="tc-st"><span class="tc-dot"><?php if ($urgent): ?><i class="tc-ping"></i><?php endif; ?></span><span class="tc-stt"><?= h($st) ?></span><span class="tc-kind"><?= is_internal($t) ? 'Internal · ' : '' ?><?= $kind !== 'Post' ? h($kind) . ' ' : '' ?>v<?= (int)$t['version'] ?></span></span>
               <strong><?= h($t['title']) ?></strong>
+              <?php $brief = trim(preg_replace('/\s+/u', ' ', preg_replace('/^From the .{3,40} content calendar: .*?, posting on [^.]*\.\s*/su', '', (string)($t['brief'] ?? '')))); if ($brief !== ''): ?><span class="tc-brief"><?= h(mb_strimwidth($brief, 0, 220, '…')) ?></span><?php endif; ?>
               <?php if ($urgent && $t['urgent_note']): ?><span class="tc-note"><?= h(mb_strimwidth((string)$t['urgent_note'], 0, 60, '…')) ?></span><?php endif; ?>
               <?php if ($note): ?><span class="tc-quote"><b><?= h($note['actor']) ?>:</b> <?= h(mb_strimwidth((string)$note['text'], 0, 140, '…')) ?></span><?php endif; ?>
               <?php if ($platforms && trim((string)$t['platform']) !== ''): ?><span class="tc-plat"><?= h((string)$t['platform']) ?></span><?php endif; ?>
