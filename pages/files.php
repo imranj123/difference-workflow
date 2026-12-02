@@ -18,6 +18,8 @@ if (is_post()) {
             case 'close': q("UPDATE file_shares SET status = 'closed' WHERE id = ?", [$s['id']]); flash('Link closed. Nobody can open it now.'); break;
             case 'reopen': q("UPDATE file_shares SET status = 'open', expires_at = GREATEST(COALESCE(expires_at, NOW()), NOW() + INTERVAL 7 DAY) WHERE id = ?", [$s['id']]); flash('Link open again.'); break;
             case 'extend': q('UPDATE file_shares SET expires_at = GREATEST(COALESCE(expires_at, NOW()), NOW()) + INTERVAL 30 DAY WHERE id = ?', [$s['id']]); flash('It now works for 30 more days.'); break;
+            case 'code_off': q('UPDATE file_shares SET code = NULL, code_tries = 0, code_locked_until = NULL WHERE id = ?', [$s['id']]); flash('Access code removed. Anyone with the link can open it now.'); break;
+            case 'code_on': q('UPDATE file_shares SET code = ?, code_tries = 0, code_locked_until = NULL WHERE id = ? AND internal_user_id IS NULL', [seal((string)random_int(100000, 999999)), $s['id']]); flash('Access code added. Send the code with the link.'); break;
             case 'new_code': q('UPDATE file_shares SET code = ?, code_tries = 0, code_locked_until = NULL WHERE id = ?', [seal((string)random_int(100000, 999999)), $s['id']]); flash('New access code made. The old code no longer works.'); break;
             case 'remove_file':
                 $f = row('SELECT * FROM file_share_files WHERE id = ? AND share_id = ?', [(int)post('file_id'), $s['id']]);
@@ -118,7 +120,10 @@ page_start('Send & request files', 'files');
         <div class="pc-sec">
           <div class="link-row"><input readonly value="<?= h($link) ?>" aria-label="Link"><button type="button" class="btn sm" data-copy="<?= h($link) ?>"><?= icon('link', 14) ?>Copy</button></div>
           <?php if ($code): ?><div class="sh-codebox"><span>Access code</span><b><?= h(substr($code, 0, 3) . ' ' . substr($code, 3)) ?></b><button type="button" class="btn sm" data-copy="<?= h($code) ?>">Copy</button></div>
-            <p class="muted small">For extra safety, send the code in a separate message or tell them on a call.</p><?php endif; ?>
+            <p class="muted small">For extra safety, send the code in a separate message or tell them on a call.</p>
+            <form method="post" class="sh-codeoff"><?= csrf_field() ?><input type="hidden" name="do" value="code_off"><button class="linkish small" data-confirm="Remove the access code? Anyone who has the link will be able to open it.">Don't use an access code</button></form>
+          <?php elseif (!$s['internal_user_id']): ?><p class="muted small sh-nocode"><?= icon('link', 14) ?> No access code: anyone with the link can open it.</p>
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="code_on"><button class="linkish small">Add an access code</button></form><?php endif; ?>
           <?php if ($s['internal_user_id']): ?><p class="muted small"><?= h((string)$s['internal_name']) ?> got an alert with this link.</p>
           <?php else: ?><a class="btn wa" target="_blank" rel="noopener" href="<?= h('https://wa.me/' . $waTo . '?text=' . rawurlencode($waText)) ?>">Send on WhatsApp<?= $code ? ' (with the code)' : '' ?></a><?php endif; ?>
         </div>
