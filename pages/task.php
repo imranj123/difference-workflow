@@ -357,7 +357,6 @@ page_start($t['title'], 'board');
       <div class="actions"><?= $act('approve_internal', icon('ok') . 'Approve, send to client', 'pri', $approvers ? '' : ' disabled') ?><?= $act('request_changes', 'Request changes', '') ?></div>
     <?php elseif ($t['stage'] === 'printfile' && does_the_work($t, $u)): ?>
       <h2>Print file</h2><p class="muted small">The client approved version <?= (int)$t['version'] ?>. Upload the print-ready file on the left, then confirm:</p>
-      <?php if ($upS = row("SELECT * FROM file_shares WHERE task_id = ? AND kind = 'request' AND status = 'open'", [$t['id']])): ?><p class="muted small">Or use the upload link (no checklist step): <a href="<?= h(share_link($upS)) ?>" target="_blank" rel="noopener">open the upload link</a></p><?php endif; ?>
       <?php if ($t['print_specs']): ?><p class="quote small"><b>Print specs:</b> <?= h($t['print_specs']) ?></p><?php endif; ?>
       <fieldset class="field checklist"><legend>Print checklist</legend>
         <?php foreach (['cmyk' => 'Colours are CMYK', 'bleed' => '3 mm bleed added', 'marks' => 'Crop marks included', 'fonts' => 'Fonts outlined or embedded', 'size' => 'Correct final size and resolution (300 dpi)'] as $k => $lab): ?>
@@ -368,7 +367,7 @@ page_start($t['title'], 'board');
       <div class="actions"><?= $act('submit_print', icon('ok') . 'Submit print file', 'pri', $prints ? '' : ' disabled title="Upload the print file first"') ?></div>
     <?php elseif ($t['stage'] === 'ready' && $isPrint && in_array($role, ['admin', 'manager'], true)): ?>
       <?php if ($isInternal): ?><h2>Print file ready</h2><p class="muted small">Internal work: check the print file on the left, then mark it final.</p>
-      <?php else: ?><h2>Send print file to client</h2><p class="muted small">Creates a secure download link with an access code for the client.</p><?php endif; ?>
+      <?php else: ?><h2>Send print file to client</h2><p class="muted small">Creates a download link for the client with the print file (and its Google Drive link).</p><?php endif; ?>
       <div class="field"><label for="note">Note (optional, or what's wrong if sending back)</label><textarea id="note" name="note" rows="2"></textarea></div>
       <div class="actions"><?= $act('deliver', $isInternal ? icon('ok') . 'Mark as final' : icon('link') . 'Send print file to client') ?><?= $act('print_back', 'Back to designer', '') ?></div>
     <?php elseif ($t['stage'] === 'ready' && in_array($role, ['admin', 'manager'], true)): ?>

@@ -554,8 +554,7 @@ function after_client_approval(array $t, string $who): void {
     if ((int)$t['is_print'] === 1) {
         set_stage((int)$t['id'], 'printfile');
         log_event((int)$t['id'], null, 'Client approval complete. Waiting for the print-ready PDF.', 'log', 'System');
-        $up = print_upload_share($t);
-        alert_user(user_get((int)$t['designer_id']), "Client approved $title. Please upload the print-ready PDF here: " . ($up ? share_link($up) : $link), (int)$t['id']);
+        alert_user(user_get((int)$t['designer_id']), "Client approved $title. Please upload the print-ready PDF on the job. $link", (int)$t['id']);
         alert_role('manager', "$who approved $title. The designer is preparing the print file.", (int)$t['id']);
     } else {
         set_stage((int)$t['id'], 'ready');
@@ -1000,15 +999,15 @@ function do_action(array $t, array $u, string $act, array $in): string {
                 work_log((int)$t['id'], (int)$t['designer_id'], 'done', (int)$t['version'], on_time_now($t['due_date']));
                 return 'Done. The print file is in the Print folder in Google Drive.';
             }
-            // The client gets a secure download link (with an access code) holding the print files
-            print_client_share($t, $u, $files);
+            $shared = 0;
+            foreach ($files as $f) { try { if (drive_share_anyone($f['drive_file_id'])) $shared++; } catch (Throwable $e) { /* the download page still works */ } }
             q('UPDATE tasks SET delivery_token = ?, delivery_opened_at = NULL WHERE id = ?', [token(12), $t['id']]);
             set_stage($t['id'], 'posted');
             after_response(function () use ($t) { try { collect_finals($t); } catch (Throwable $e) { error_log('[workflow finals] ' . $e->getMessage()); } }); // Drive can be slow: file the finals after the page has loaded
             log_event($t['id'], $u, 'sent the print file to the client' . ($note ? ": $note" : ''));
             work_log((int)$t['id'], (int)$t['designer_id'], 'done', (int)$t['version'], on_time_now($t['due_date']));
             alert_role('admin', "Print file sent to the client: $title", $t['id'], (int)$u['id']);
-            return 'Done. Send the client the download link and access code below.';
+            return 'Done. Share the download link below with the client.' . ($shared < count($files) ? ' (Drive would not share the file publicly, so the client downloads it from the link instead.)' : '');
 
         case 'posted':
             $need('admin', 'manager'); $at('ready');
