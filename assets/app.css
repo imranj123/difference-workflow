@@ -1825,3 +1825,4 @@ details.fold[open]>summary{margin-bottom:12px}
 .linkish{background:none;border:0;padding:0;color:var(--pri);font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .linkish:hover{color:var(--pri-d,#115E59)}
 .sh-nocode{display:flex;align-items:center;gap:6px;margin:10px 0 2px}
+.custom-pkg{margin:10px 0 4px;padding:12px;border:1px dashed #CBD5E1;border-radius:12px;background:#F8FAFC}

@@ -28,7 +28,11 @@ if (is_post()) {
                 ];
                 $pk = $f['package_id'] ? row('SELECT * FROM packages WHERE id = ?', [$f['package_id']]) : null;
                 $f['package_name'] = $pk ? $pk['grp'] . ' – ' . $pk['name'] : null;
-                if (!$pk) $f['package_id'] = null;
+                if (!$pk) {
+                    $f['package_id'] = null;
+                    $cname = mb_substr(post('custom_name'), 0, 80);
+                    if ($cname !== '') $f['package_name'] = 'Custom – ' . $cname;
+                }
                 foreach (['company_name' => 'the company\'s registered name', 'brand_name' => 'the brand name', 'address' => 'the registered address'] as $k => $l) if ($f[$k] === '') throw new RuntimeException("Enter $l.");
                 foreach (['agreement_date', 'start_date', 'end_date'] as $k) if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f[$k]) || !strtotime($f[$k])) throw new RuntimeException('Check the dates.');
                 if ($f['end_date'] <= $f['start_date']) throw new RuntimeException('The end date must be after the start date.');
@@ -36,6 +40,11 @@ if (is_post()) {
                 if ($f['scope'] === '') throw new RuntimeException('Write the scope of work.');
                 if ($f['cost'] <= 0) throw new RuntimeException('Enter the monthly fee.');
                 if ($f['pay_day'] < 1 || $f['pay_day'] > 31 || $f['invoice_day'] < 1 || $f['invoice_day'] > 31) throw new RuntimeException('Payment and invoice days must be between 1 and 31.');
+                if (!$pk && post('save_package') && $isAdmin) {
+                    if (empty($cname)) throw new RuntimeException('Give the custom package a name to save it for other clients.');
+                    q('INSERT INTO packages (grp, name, price, platforms, scope, sort, active) VALUES (?, ?, ?, ?, ?, ?, 1)', ['Custom packages', $cname, $f['cost'], $f['platforms'], $f['scope'], 900 + (int)val('SELECT COUNT(*) FROM packages')]);
+                    $f['package_id'] = (int)db()->lastInsertId(); $f['package_name'] = 'Custom packages – ' . $cname;
+                }
                 if ($f['contact_email'] && !filter_var($f['contact_email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('That client email address doesn\'t look right.');
                 if ($a) {
                     q('UPDATE agreements SET ' . implode(', ', array_map(fn($k) => "$k = ?", array_keys($f))) . ' WHERE id = ?', [...array_values($f), $a['id']]);
@@ -167,6 +176,11 @@ if ($editing):
           <option value="<?= (int)$p['id'] ?>" data-pkg="<?= h(json_encode(['scope' => $p['scope'], 'price' => (float)$p['price'], 'platforms' => array_map('trim', explode(',', $p['platforms']))])) ?>"<?= (int)$val('package_id') === (int)$p['id'] ? ' selected' : '' ?>><?= h($p['name'] . ' – LKR ' . number_format((float)$p['price']) . ' / month') ?></option>
         <?php endforeach; ?></optgroup><?php endforeach; ?>
       </select>
+      <div id="customPkg" class="custom-pkg"<?= (int)$val('package_id') ? ' hidden' : '' ?>>
+        <div class="field"><label for="cpn">Custom package name (optional)</label><input id="cpn" name="custom_name" maxlength="80" value="<?= h(preg_replace('/^Custom( packages)? – /', '', (string)($a['package_name'] ?? ''))) ?>" placeholder="e.g. Reels + Ads, 3 brands"></div>
+        <?php if ($isAdmin): ?><label class="check"><input type="checkbox" name="save_package" value="1"> Also save it as a package to use for other clients</label><?php endif; ?>
+        <p class="muted small">Write the scope, platforms and monthly fee below for this client.</p>
+      </div>
       <p class="muted small">Picking a package fills in the scope, platforms and monthly fee. You can still change any of them for this client.<?= $isAdmin ? ' Edit the packages in Settings &rsaquo; Agreements.' : '' ?></p></div>
   </section>
   <section class="card form">
@@ -211,6 +225,7 @@ if ($editing):
 (function () {
   var sel = document.getElementById('pkg'), sc = document.getElementById('sc'), co = document.getElementById('co'), last = sc.value;
   sel.addEventListener('change', function () {
+    document.getElementById('customPkg').hidden = !!sel.value;
     var o = sel.selectedOptions[0]; if (!o || !o.dataset.pkg) return;
     var p = JSON.parse(o.dataset.pkg);
     if (sc.value.trim() !== last.trim() && sc.value.trim() !== '' && !confirm('Replace the scope you wrote with the ' + o.textContent.split(' – ')[0] + ' package?')) return;
