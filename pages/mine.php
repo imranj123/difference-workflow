@@ -24,10 +24,11 @@ foreach ($mine as $t) {
     else $lanes['later'][] = $t;
 }
 // Jobs this person moved on this week (handed in, approved, sent…)
-$done = rows("SELECT DISTINCT t.id, t.title, b.name brand_name FROM tasks t JOIN brands b ON b.id = t.brand_id
-    WHERE t.id IN (SELECT task_id FROM work_log WHERE user_id = ? AND kind IN ('submitted','done') AND at >= ?
-                   UNION SELECT task_id FROM events WHERE user_id = ? AND kind = 'log' AND created_at >= ? AND (text LIKE 'approved%' OR text LIKE 'sent%' OR text LIKE 'submitted%' OR text LIKE 'marked%' OR text LIKE 'posted%'))
-    ORDER BY t.id DESC LIMIT 12", [$u['id'], date('Y-m-d H:i:s', $monday), $u['id'], date('Y-m-d H:i:s', $monday)]);
+// Really finished: approved by the client (ready) or posted this week, on jobs this person worked on.
+$done = rows("SELECT t.id, t.title, b.name brand_name FROM tasks t JOIN brands b ON b.id = t.brand_id
+    WHERE t.stage IN ('ready','posted') AND t.stage_since >= ?
+      AND (t.designer_id = ? OR t.created_by = ? OR EXISTS (SELECT 1 FROM events e WHERE e.task_id = t.id AND e.user_id = ?))
+    ORDER BY t.stage_since DESC LIMIT 12", [date('Y-m-d H:i:s', $monday), $u['id'], $u['id'], $u['id']]);
 $mineIds = array_column($mine, 'id');
 $done = array_values(array_filter($done, fn($x) => !in_array($x['id'], $mineIds)));
 
