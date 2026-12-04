@@ -60,7 +60,7 @@ function agreement_blocks(array $a): array {
     $b[] = ['title', 'SOCIAL MEDIA AGREEMENT'];
     $b[] = ['date', date('j.n.Y', strtotime($a['agreement_date']))];
     $b[] = ['h', 'PARTIES'];
-    $b[] = ['party', '(1) ', [[$a['company_name'], true], [', incorporated and registered in Sri Lanka whose registered office is at ', false], [rtrim($a['address'], '. ') . '.', false]]];
+    $b[] = ['party', '(1) ', [[$a['company_name'], true], [', incorporated and registered in ' . (trim((string)($a['country'] ?? '')) ?: 'Sri Lanka') . ' whose registered office is at ', false], [rtrim($a['address'], '. ') . '.', false]]];
     $b[] = ['party', '(2) ', [[$A['legal'], true], [', incorporated and registered in Sri Lanka with company number ', false], [$A['regno'], true], [' whose registered office is at ', false], [$A['address'] . '.', true]]];
     $b[] = ['h', '1. BACKGROUND'];
     $b[] = ['p', "$S has expertise in creating content. $S operates a service based on this system, which can be provided to $B."];

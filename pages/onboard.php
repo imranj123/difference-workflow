@@ -19,7 +19,7 @@ if (is_post()) {
                 $plats = array_values(array_intersect($PLATS, (array)($_POST['plat'] ?? [])));
                 foreach (array_filter(array_map('trim', explode(',', post('plat_other')))) as $o) $plats[] = mb_substr($o, 0, 40);
                 $f = [
-                    'company_name' => post('company_name'), 'brand_name' => post('brand_name'), 'address' => post('address'),
+                    'company_name' => post('company_name'), 'country' => mb_substr(post('country') ?: 'Sri Lanka', 0, 60), 'brand_name' => post('brand_name'), 'address' => post('address'),
                     'agreement_date' => post('agreement_date'), 'start_date' => post('start_date'), 'end_date' => post('end_date'),
                     'platforms' => implode(', ', $plats), 'scope' => trim(str_replace("\r", '', (string)($_POST['scope'] ?? ''))),
                     'cost' => (float)str_replace(',', '', post('cost')), 'pay_day' => (int)post('pay_day'), 'invoice_day' => (int)post('invoice_day'),
@@ -189,6 +189,8 @@ if ($editing):
       <div class="field"><label for="cn">Registered company name</label><input id="cn" name="company_name" required value="<?= h($val('company_name')) ?>" placeholder="e.g. Cremalato (Pvt) Ltd"></div>
       <div class="field"><label for="bn">Brand name</label><input id="bn" name="brand_name" required value="<?= h($val('brand_name')) ?>" placeholder="e.g. Cremalato"></div>
     </div>
+    <div class="field"><label for="ctry">Country where the company is registered</label><input id="ctry" name="country" list="ctryList" required value="<?= h($val('country', 'Sri Lanka')) ?>" autocomplete="country-name"><datalist id="ctryList"><option value="Sri Lanka"><option value="India"><option value="Maldives"><option value="United Arab Emirates"><option value="Saudi Arabia"><option value="Qatar"><option value="Oman"><option value="Kuwait"><option value="Bahrain"><option value="Singapore"><option value="Malaysia"><option value="Australia"><option value="New Zealand"><option value="United Kingdom"><option value="Ireland"><option value="United States"><option value="Canada"><option value="Germany"><option value="France"><option value="Netherlands"><option value="Switzerland"><option value="Italy"><option value="Spain"><option value="Sweden"><option value="Norway"><option value="Denmark"><option value="Japan"><option value="China"><option value="Hong Kong"><option value="South Korea"><option value="Thailand"><option value="Bangladesh"><option value="Pakistan"><option value="Nepal"><option value="South Africa"><option value="Kenya"></datalist>
+      <p class="muted small">Shown in the agreement as "incorporated and registered in …". For a US state, you can write e.g. "Wyoming, United States".</p></div>
     <div class="field"><label for="ad">Registered address</label><input id="ad" name="address" required value="<?= h($val('address')) ?>" placeholder="No. 12, Main Street, Colombo 03"></div>
     <div class="grid3">
       <div class="field"><label for="ctn">Contact person</label><input id="ctn" name="contact_name" value="<?= h($val('contact_name')) ?>"></div>

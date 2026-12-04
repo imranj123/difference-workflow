@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 42) return;
+    if ($v >= 43) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -433,6 +433,9 @@ function migrate(): void {
     // v42: story reels
     db()->exec("ALTER TABLE tasks MODIFY design_format ENUM('static','carousel','story') NULL");
     set_setting('schema_version', '42');
+    // v43: client's country on agreements
+    if (!$has('agreements', 'country')) db()->exec("ALTER TABLE agreements ADD COLUMN country VARCHAR(60) NOT NULL DEFAULT 'Sri Lanka'");
+    set_setting('schema_version', '43');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
