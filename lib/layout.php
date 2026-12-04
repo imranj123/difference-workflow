@@ -63,7 +63,7 @@ function page_start(string $title, string $active = ''): void {
     </div>
     <div class="side-links" id="sideLinks">
       <?php $grp = null; foreach ($nav as $n): if ($n[5] !== $grp): $grp = $n[5]; ?><?php if ($grp !== ''): ?><div class="side-label"><?= h($grp) ?></div><?php endif; ?><?php endif; ?>
-        <a href="<?= h($n[3]) ?>" class="nav-a<?= $active === $n[0] ? ' on' : '' ?>"<?= $active === $n[0] ? ' aria-current="page"' : '' ?>><?= icon($n[2]) ?><span class="nl"><?= h($n[1]) ?></span><?php if (!empty($n[4])): ?><span class="count"><?= (int)$n[4] ?></span><?php endif; ?></a>
+        <a href="<?= h($n[3]) ?>" class="nav-a<?= $active === $n[0] ? ' on' : '' ?>"<?= $active === $n[0] ? ' aria-current="page"' : '' ?>><?= icon($n[2]) ?><span class="nl"><?= h($n[1]) ?></span><?php if (!empty($n[4])): ?><span class="count<?= $n[0] === 'mine' ? ' calm' : '' ?>"><?= (int)$n[4] ?></span><?php endif; ?></a>
       <?php endforeach; ?>
       <?php if ($u['role'] !== 'client'): $bs = rows("SELECT b.id, b.name, b.color, (SELECT COUNT(*) FROM tasks t WHERE t.brand_id = b.id AND t.stage <> 'posted') n FROM brands b WHERE b.active = 1 ORDER BY b.name"); if ($bs): ?>
         <details class="side-fold" data-fold="brands" open>

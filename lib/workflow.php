@@ -529,6 +529,7 @@ function create_task(array $u, array $d): int {
     if (!empty($d['internal'])) q('UPDATE tasks SET is_internal = 1 WHERE id = ?', [$id]);
     if (!empty($d['urgent'])) q('UPDATE tasks SET urgent = 1, urgent_note = ? WHERE id = ?', [($d['urgent_note'] ?? '') ?: null, $id]);
     log_event($id, $u, 'created this request' . ($d['source_message_id'] ? ' from a chat message' : ''));
+    if ($d['designer_id']) workload_check((int)$d['designer_id'], $u, $id);
     if ($d['source_message_id']) q('UPDATE messages SET task_id = ? WHERE id = ?', [$id, $d['source_message_id']]);
     if ($stage === 'brief') {
         log_event($id, $u, 'sent it for brief approval');
@@ -726,7 +727,35 @@ function late_change(array $t, ?array $u, string $who, string $comment, ?int $vo
 }
 
 // Returns a message for the person who clicked, or throws on a problem.
+// Open jobs on one person's plate (anything not yet posted).
+const WORKLOAD_LIMIT = 10;
+function open_jobs(int $userId): int {
+    static $cache = [];
+    return $cache[$userId] ??= (int)val("SELECT COUNT(*) FROM tasks WHERE designer_id = ? AND stage <> 'posted'", [$userId]);
+}
+// After someone is given a job: if they now have more than 10 open jobs, tell the person who assigned it.
+function workload_check(int $designerId, array $by, ?int $taskId = null): string {
+    static $told = [];
+    if (!$designerId) return '';
+    $n = (int)val("SELECT COUNT(*) FROM tasks WHERE designer_id = ? AND stage <> 'posted'", [$designerId]);
+    if ($n <= WORKLOAD_LIMIT) return '';
+    $d = user_get($designerId);
+    $msg = 'Heads up: ' . ($d['name'] ?? 'They') . ' now has ' . $n . ' open jobs. You may want to give some to someone else or move due dates.';
+    if (!isset($told[$designerId]) && (int)$by['id'] !== $designerId && in_array($by['role'], ['admin', 'manager'], true)) {
+        $told[$designerId] = true;
+        alert_user($by, $msg . ' ' . url('board'), $taskId);
+    }
+    return ' ' . $msg;
+}
+
 function do_action(array $t, array $u, string $act, array $in): string {
+    $before = (int)$t['designer_id'];
+    $out = do_action_inner($t, $u, $act, $in);
+    $after = (int)val('SELECT designer_id FROM tasks WHERE id = ?', [$t['id']]);
+    if ($after && $after !== $before) $out .= workload_check($after, $u, (int)$t['id']);
+    return $out;
+}
+function do_action_inner(array $t, array $u, string $act, array $in): string {
     $role = $u['role'];
     $note = trim((string)($in['note'] ?? ''));
     $title = '"' . short($t['title']) . '"';
@@ -1421,7 +1450,10 @@ function does_the_work(array $t, array $u): bool {
 function assignable_people(): array {
     return rows("SELECT id, name, role FROM users WHERE role IN ('designer','manager','admin') AND active = 1 ORDER BY FIELD(role, 'designer', 'manager', 'admin'), name");
 }
-function person_option_label(array $p): string { return $p['name'] . ($p['role'] === 'manager' ? ' (manager)' : ($p['role'] === 'admin' ? ' (account lead)' : '')); }
+function person_option_label(array $p): string {
+    $n = open_jobs((int)$p['id']);
+    return $p['name'] . ($p['role'] === 'manager' ? ' (manager)' : ($p['role'] === 'admin' ? ' (account lead)' : '')) . ' · ' . $n . ' open job' . ($n === 1 ? '' : 's') . ($n > WORKLOAD_LIMIT ? ' (busy)' : '');
+}
 
 function waiting_on_me(array $t, array $u): bool {
     return match ($u['role']) {

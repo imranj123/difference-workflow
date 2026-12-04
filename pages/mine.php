@@ -10,38 +10,90 @@ $lastNote = function (array $t) {
     return row("SELECT actor, text FROM events WHERE task_id = ? AND kind = 'note' ORDER BY id DESC LIMIT 1", [$t['id']]);
 };
 page_start($u['role'] === 'designer' ? 'My work' : 'Waiting on me', 'mine');
-$n = count($mine);
-?>
-<header class="top page-head"><div class="grow"><p class="muted">Hi <?= h(explode(' ', $u['name'])[0]) ?></p>
-  <h1><?= $n ? $n . ' post' . ($n > 1 ? 's' : '') . ($u['role'] === 'designer' ? ' to design' : ' waiting on you') : 'You\'re all caught up' ?></h1></div><div class="top-switches"><?= layout_switch('mine') ?><?= type_switch('mine') ?></div></header>
-<div class="layout-<?= view_layout() ?>">
-<?php
-// Group into sections in workflow order, so you can see what kind of work is waiting.
-$sections = [
-    'request' => ['New requests to check', 'request'], 'brief' => ['Waiting for brief approval', 'brief'],
-    'design' => ['In design', 'design'], 'reel' => ['In editing', 'design'], 'blog' => ['Writing', 'design'],
-    'review' => ['Waiting for your review', 'review'], 'client' => ['Send to the client', 'client'],
-    'printfile' => ['Print files to prepare', 'printfile'], 'ready' => ['Ready to post', 'ready'],
-];
-$groups = [];
-foreach ($mine as $t) $groups[$t['stage'] === 'design' ? job_kind($t) : $t['stage']][] = $t;
-$card = function (array $t) use ($lastNote, $u): string {
+
+// Calm layout: lanes by WHEN, not by how much. Catch up first → This week → Later (folded) → Done this week.
+$today = strtotime('today');
+$sunday = strtotime('sunday this week 23:59:59');
+$monday = strtotime('monday this week');
+$dueTs = fn(array $t) => $t['due_date'] ? strtotime((string)$t['due_date']) : null;
+$lanes = ['catch' => [], 'week' => [], 'later' => []];
+foreach ($mine as $t) {
+    $d = $dueTs($t);
+    if ((int)$t['urgent'] || ($d !== null && $d < $today)) $lanes['catch'][] = $t;
+    elseif ($d === null || $d <= $sunday) $lanes['week'][] = $t;
+    else $lanes['later'][] = $t;
+}
+// Jobs this person moved on this week (handed in, approved, sent…)
+$done = rows("SELECT DISTINCT t.id, t.title, b.name brand_name FROM tasks t JOIN brands b ON b.id = t.brand_id
+    WHERE t.id IN (SELECT task_id FROM work_log WHERE user_id = ? AND kind IN ('submitted','done') AND at >= ?
+                   UNION SELECT task_id FROM events WHERE user_id = ? AND kind = 'log' AND created_at >= ? AND (text LIKE 'approved%' OR text LIKE 'sent%' OR text LIKE 'submitted%' OR text LIKE 'marked%' OR text LIKE 'posted%'))
+    ORDER BY t.id DESC LIMIT 12", [$u['id'], date('Y-m-d H:i:s', $monday), $u['id'], date('Y-m-d H:i:s', $monday)]);
+$mineIds = array_column($mine, 'id');
+$done = array_values(array_filter($done, fn($x) => !in_array($x['id'], $mineIds)));
+
+$dayWord = function (?int $d) use ($today, $sunday): string {
+    if ($d === null) return 'No due date';
+    $days = (int)round(($d - $today) / 86400);
+    if ($days === 0) return 'Today';
+    if ($days === 1) return 'Tomorrow';
+    if ($days < 0) return 'Was due ' . ($days >= -6 ? date('l', $d) : date('j M', $d));
+    if ($days <= 6) return ($d > $sunday ? 'next ' : '') . date('l', $d);
+    return 'in ' . $days . ' days';
+};
+$kindWord = fn(array $t) => is_reel($t) ? (is_story_reel($t) ? 'Story reel' : 'Reel') : (is_blog($t) ? 'Blog' : ((int)$t['is_print'] ? 'Print' : (is_carousel($t) ? 'Carousel' : 'Post')));
+$what = function (array $t) use ($u): string {
+    if (in_array($t['stage'], ['design', 'printfile'], true)) return '';
+    return match ($t['stage']) { 'request' => 'New request to check', 'brief' => 'Brief to approve', 'review' => 'Ready for your review', 'client' => 'Send to the client', 'ready' => 'Ready to post', default => '' };
+};
+$calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $what, $dueTs): string {
     $note = $t['version'] > 1 || in_array($t['stage'], ['design', 'printfile'], true) ? $lastNote($t) : null;
-    return job_card($t, $t['stage'], $u, $note, true, true);
+    $th = $pic && $t['thumb'] ? explode('|', (string)$t['thumb'], 3) : null;
+    $brief = trim(preg_replace('/\s+/u', ' ', preg_replace('/^From the .{3,40} content calendar: .*?, posting on [^.]*\.\s*/su', '', (string)($t['brief'] ?? ''))));
+    $when = (int)$t['urgent'] ? 'Urgent' . ($t['due_date'] ? ' · ' . $dayWord($dueTs($t)) : '') : $dayWord($dueTs($t));
+    ob_start(); ?>
+      <a class="cj" href="<?= h(url('task', ['id' => $t['id']])) ?>">
+        <?php if ($th): ?><span class="cj-pic"><img src="<?= h(rtrim((string)cfg('app_url'), '/') . '/thumb.php?id=' . (int)$th[0]) ?>" alt="" loading="lazy" onerror="this.parentNode.remove()"><?php if (is_reel($t)): ?><span class="tc-play" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></span><?php endif; ?></span><?php endif; ?>
+        <span class="cj-body">
+          <span class="cj-when"><?= h($when) ?> · <?= h($kindWord($t)) ?><?= (int)$t['version'] > 1 ? ' v' . (int)$t['version'] : '' ?></span>
+          <b class="cj-title"><?= h($t['title']) ?></b>
+          <?php if ($w = $what($t)): ?><span class="cj-what"><?= h($w) ?></span><?php endif; ?>
+          <?php if ($note): ?><span class="cj-note"><b><?= h($note['actor']) ?>:</b> <?= h(mb_strimwidth((string)$note['text'], 0, 110, '…')) ?></span>
+          <?php elseif ($brief !== ''): ?><span class="cj-note"><?= h(mb_strimwidth($brief, 0, 110, '…')) ?></span><?php endif; ?>
+          <span class="cj-brand"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 16) ?><?= h($t['brand_name']) ?></span>
+        </span>
+      </a>
+    <?php return (string)ob_get_clean();
 };
 ?>
-<?php if (!$mine): ?><div class="card"><p class="muted">Nothing needs you right now. New work shows up here and on WhatsApp.</p></div><?php endif; ?>
-<?php if (count($groups) > 1): ?>
-  <nav class="sec-jump" aria-label="Jump to section"><?php foreach ($sections as $k => [$title, $st]): if (empty($groups[$k])) continue; ?><a href="#sec-<?= $k ?>"><span class="dot" style="background:<?= STAGE_COLORS[$st] ?>"></span><?= h($title) ?> <b><?= count($groups[$k]) ?></b></a><?php endforeach; ?></nav>
-<?php endif; ?>
-<?php foreach ($sections as $k => [$title, $st]): if (empty($groups[$k])) continue; ?>
-  <section class="mine-sec" id="sec-<?= $k ?>" aria-labelledby="h-<?= $k ?>">
-    <h2 class="sec" id="h-<?= $k ?>"><span class="dot" style="background:<?= STAGE_COLORS[$st] ?>"></span><?= h($title) ?><span class="n"><?= count($groups[$k]) ?></span></h2>
-    <div class="queue"><?php foreach ($groups[$k] as $t) echo $card($t); ?></div>
+<header class="top page-head"><div class="grow"><p class="muted">Hi <?= h(explode(' ', $u['name'])[0]) ?></p>
+  <h1><?= $mine ? 'Your week' : 'You\'re all caught up' ?></h1></div><div class="top-switches"><?= type_switch('mine') ?></div></header>
+
+<div class="week-lanes">
+  <section class="lane lane-catch" aria-labelledby="l-catch">
+    <div class="lane-h"><h2 id="l-catch">Catch up first</h2><span><?= $lanes['catch'] ? 'a few days behind' : 'nothing behind' ?></span></div>
+    <?php foreach ($lanes['catch'] as $t) echo $calm($t, true); ?>
+    <?php if (!$lanes['catch']): ?><p class="lane-empty">All on time. Nice.</p><?php endif; ?>
   </section>
-<?php endforeach; ?>
+  <section class="lane lane-week" aria-labelledby="l-week">
+    <div class="lane-h"><h2 id="l-week">This week</h2><span>by Sunday</span></div>
+    <?php foreach ($lanes['week'] as $t) echo $calm($t, false); ?>
+    <?php if (!$lanes['week']): ?><p class="lane-empty">Nothing else due this week.</p><?php endif; ?>
+  </section>
+  <section class="lane lane-later" aria-labelledby="l-later">
+    <div class="lane-h"><h2 id="l-later">Later</h2><span>no rush</span></div>
+    <?php if ($lanes['later']): ?>
+      <ul class="later-names"><?php foreach (array_slice($lanes['later'], 0, 6) as $t): ?><li><a href="<?= h(url('task', ['id' => $t['id']])) ?>"><?= h($t['title']) ?></a><span><?= h($dayWord($dueTs($t))) ?></span></li><?php endforeach; ?></ul>
+      <details class="later-more"><summary>Show these</summary><?php foreach ($lanes['later'] as $t) echo $calm($t, false); ?></details>
+    <?php else: ?><p class="lane-empty">Nothing planned yet.</p><?php endif; ?>
+  </section>
+  <section class="lane lane-done" aria-labelledby="l-done">
+    <div class="lane-h"><h2 id="l-done">Done this week</h2><span><?= count($done) ?: '' ?></span></div>
+    <?php foreach ($done as $x): ?><a class="done-row" href="<?= h(url('task', ['id' => $x['id']])) ?>"><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span><span><?= h($x['title']) ?><small><?= h($x['brand_name']) ?></small></span></a><?php endforeach; ?>
+    <p class="lane-foot"><?= $done ? 'Stays here till Sunday.' : 'Jobs you finish this week show up here.' ?></p>
+  </section>
 </div>
+
 <?php if ($later): ?>
-  <h2 class="sec">Assigned to you, with someone else now</h2>
-  <div class="queue later-q"><?php foreach ($later as $t) echo job_card($t, $t['stage'], $u); ?></div>
+  <details class="card fold with-others"><summary><span><h2>With someone else right now</h2><span class="muted small">Your jobs that are waiting on a review or the client. Nothing for you to do yet.</span></span></summary>
+    <div class="queue later-q"><?php foreach ($later as $t) echo $calm($t, false); ?></div></details>
 <?php endif; page_end();
