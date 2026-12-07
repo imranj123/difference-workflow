@@ -17,7 +17,11 @@ $sunday = strtotime('sunday this week 23:59:59');
 $monday = strtotime('monday this week');
 $dueTs = fn(array $t) => $t['due_date'] ? strtotime((string)$t['due_date']) : null;
 $lanes = ['catch' => [], 'week' => [], 'later' => []];
-foreach ($mine as $t) {
+// Approvals (brief, internal review, client, posting) are shown apart from the work to make.
+$apGroups = ['brief' => ['Brief approvals', []], 'review' => ['Internal review', []], 'request' => ['New requests to check', []], 'client' => ['Send to the client', []], 'ready' => ['Ready to post', []]];
+$work = [];
+foreach ($mine as $t) { if (isset($apGroups[$t['stage']])) $apGroups[$t['stage']][1][] = $t; else $work[] = $t; }
+foreach ($work as $t) {
     $d = $dueTs($t);
     if ((int)$t['urgent'] || ($d !== null && $d < $today)) $lanes['catch'][] = $t;
     elseif ($d === null || $d <= $sunday) $lanes['week'][] = $t;
@@ -69,6 +73,17 @@ $calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $wha
 <header class="top page-head"><div class="grow"><p class="muted">Hi <?= h(explode(' ', $u['name'])[0]) ?></p>
   <h1><?= $mine ? 'Your week' : 'You\'re all caught up' ?></h1></div><div class="top-switches"><?= type_switch('mine') ?></div></header>
 
+<?php $apN = array_sum(array_map(fn($g) => count($g[1]), $apGroups)); if ($apN): ?>
+<section class="ap-zone" aria-labelledby="ap-h">
+  <div class="lane-h"><h2 id="ap-h">To approve</h2><span><?= $apN ?></span></div>
+  <div class="ap-groups">
+  <?php foreach ($apGroups as $k => [$title, $list]): if (!$list) continue; ?>
+    <div class="ap-group"><h3><?= h($title) ?> <span><?= count($list) ?></span></h3><?php foreach ($list as $t) echo $calm($t, $k === 'review'); ?></div>
+  <?php endforeach; ?>
+  </div>
+</section>
+<h2 class="work-h">Work to make</h2>
+<?php endif; ?>
 <div class="week-lanes">
   <section class="lane lane-catch" aria-labelledby="l-catch">
     <div class="lane-h"><h2 id="l-catch">Catch up first</h2><span><?= $lanes['catch'] ? 'a few days behind' : 'nothing behind' ?></span></div>

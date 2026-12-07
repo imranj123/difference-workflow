@@ -1867,3 +1867,9 @@ details.fold[open]>summary{margin-bottom:12px}
 @media (max-width:1100px){.week-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.week-lanes{grid-template-columns:minmax(0,1fr)}}
 .nav-a .count.calm{background:rgba(255,255,255,.14);color:#E2E8F0}
+.ap-zone{background:#F0F9FF;border-radius:20px;padding:16px;margin-bottom:22px}
+.ap-zone .lane-h h2{color:#0C4A6E}
+.ap-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin-top:10px}
+.ap-group{display:flex;flex-direction:column;gap:10px}
+.ap-group h3{margin:0 4px;font-size:13.5px;color:#075985}.ap-group h3 span{color:#64748B;font-weight:500}
+.work-h{margin:0 0 12px;font-size:16px}
