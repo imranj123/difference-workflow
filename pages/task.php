@@ -155,7 +155,7 @@ page_start($t['title'], 'board');
       </div>
       <?php if ($files): ?><span class="muted small">Uploaded by <?= h($files[0]['uploader'] ?? 'someone') ?> · <?= h(ago($files[0]['created_at'])) ?></span><?php endif; ?>
       <?php $finP = row("SELECT p.drive_folder_id, p.label FROM task_files f JOIN finals_periods p ON p.id = f.final_period_id WHERE f.task_id = ? AND f.kind = 'art' AND f.version = ? AND p.drive_folder_id IS NOT NULL LIMIT 1", [$t['id'], $t['version']]);
-      if ($finP): ?><a class="drive-link" href="<?= h(drive_folder_link($finP['drive_folder_id'])) ?>" target="_blank" rel="noopener" title="The approved file was moved to the brand's Finals folder"><?= icon('folder', 16) ?>Open final file in Drive (Finals › <?= h($finP['label']) ?>)</a>
+      if ($finP): ?><a class="drive-link" href="<?= h(drive_folder_link($finP['drive_folder_id'])) ?>" target="_blank" rel="noopener" title="The approved file was moved to the brand's Finals folder"><?= icon('folder', 16) ?>Final file in Drive</a>
       <?php elseif ($t['drive_folder_id']): ?><a class="drive-link" href="<?= h(drive_folder_link($t['drive_folder_id'])) ?>" target="_blank" rel="noopener"><?= icon('folder', 16) ?>Open in Google Drive</a><?php endif; ?>
     </div>
     <?php if ($isBlog):
