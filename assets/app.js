@@ -316,20 +316,21 @@
   // ---- Announcements: pop up on every open window until acknowledged
   const annM = $('#annModal');
   if (annM) {
-    let queue = [];
+    let queue = []; const acked = new Set();
+    const typing = () => { const a = document.activeElement; return a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !annM.contains(a); };
     const showAnn = () => {
       if (!queue.length) { annM.hidden = true; document.body.classList.remove('ann-open'); return; }
       const a = queue[0];
       $('#annTitle').textContent = a.title; $('#annMeta').textContent = a.by + ' · ' + a.when;
       $('#annBody').innerHTML = esc(a.body).replace(/\n/g, '<br>');
       $('#annCount').textContent = queue.length > 1 ? ' · 1 of ' + queue.length : '';
-      $('#annAck').dataset.id = a.id; annM.hidden = false; document.body.classList.add('ann-open');
-      $('#annAck').focus();
+      $('#annAck').dataset.id = a.id; const wasTyping = typing(); annM.hidden = false; document.body.classList.add('ann-open');
+      if (!wasTyping) $('#annAck').focus();
     };
-    const load = async () => { try { const j = await api('ann', {}); const had = queue.map((x) => x.id).join(); queue = j.items; if (queue.map((x) => x.id).join() !== had) showAnn(); } catch (e) { /* retry */ } };
+    const load = async () => { try { const j = await api('ann', {}); const had = queue.map((x) => x.id).join(); queue = j.items.filter((x) => !acked.has(String(x.id))); if (queue.map((x) => x.id).join() !== had) showAnn(); } catch (e) { /* retry */ } };
     $('#annAck').addEventListener('click', async () => {
       const id = $('#annAck').dataset.id; $('#annAck').disabled = true;
-      try { await api('ann_ack', { id }); } catch (e) { /* keep going */ }
+      try { await api('ann_ack', { id }); acked.add(String(id)); } catch (e) { $('#annAck').disabled = false; alert('Could not save that. Check your connection, or sign in again, then press Acknowledge again.'); return; }
       $('#annAck').disabled = false; queue = queue.filter((x) => String(x.id) !== String(id)); showAnn();
     });
     annM.addEventListener('keydown', (e) => { if (e.key === 'Escape') e.preventDefault(); });
