@@ -55,7 +55,7 @@ page_start('Content calendars', 'calendars');
           <form method="post" class="cal-card-del"><?= csrf_field() ?><input type="hidden" name="cal_id" value="<?= (int)$c['id'] ?>"><button class="icon-btn" name="do" value="delete_calendar" aria-label="Delete the <?= h(date('F Y', strtotime($c['month'] . '-01'))) ?> calendar for <?= h($c['brand_name']) ?>" title="Delete calendar" data-confirm="<?= h(cal_delete_warning(cal_get((int)$c['id']))) ?>"><?= icon('trash', 16) ?></button></form>
           <a class="card qcard cal-card" href="<?= h(url('calendar', ['id' => $c['id']])) ?>">
             <div class="tc-top"><span class="brand"><?= brand_mark((int)$c['brand_id'], $c['brand_color'], 16) ?><?= h($c['brand_name']) ?></span><span class="ver"><?= $c['sent_at'] ? 'Sent' : '<span class="warn-t">Not sent</span>' ?></span></div>
-            <strong><?= h(date('F Y', strtotime($c['month'] . '-01'))) ?></strong>
+            <strong><?= h(cal_label(cal_get((int)$c['id']))) ?></strong>
             <div class="cal-prog"><span class="cal-bar"><i style="width:<?= $pct ?>%"></i></span><span class="small"><?= (int)$c['n_ok'] ?>/<?= (int)$c['n_need'] ?> approved<?= $c['n_ch'] ? ' · <b class="bad">' . (int)$c['n_ch'] . ' changes</b>' : '' ?></span></div>
             <div class="tc-meta"><span class="muted small"><?= (int)$c['n_items'] ?> item<?= (int)$c['n_items'] === 1 ? '' : 's' ?><?= $c['manager_name'] ? ' · ' . h($c['manager_name']) : '' ?></span></div>
           </a></div>

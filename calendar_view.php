@@ -56,7 +56,7 @@ header('Referrer-Policy: no-referrer');
   <div class="cal-legend"><?php foreach (['post' => 'Post', 'reel' => 'Reel', 'story' => 'Story', 'blog' => 'Blog'] as $k => $l): ?><span><i style="background:<?= CAL_KINDS[$k][2] ?>"></i><?= $l ?></span><?php endforeach; ?><span class="muted small">✓ approved</span></div>
   <?php foreach (cal_months($c, $items) as $m): ?>
     <h2 class="cal-month"><?= h(date('F Y', strtotime($m . '-01'))) ?></h2>
-    <div class="cal-scroll"><?= cal_grid($m, $items, 'client') ?></div>
+    <div class="cal-scroll"><?= cal_grid($m, $items, 'client', null, cal_grid_range($c, $items)) ?></div>
   <?php endforeach; ?>
 
   <h2 class="sec cl-sec">Posts, reels and blogs</h2>

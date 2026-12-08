@@ -1880,3 +1880,4 @@ details.fold[open]>summary{margin-bottom:12px}
 @media (max-width:1300px){.week-lanes.has-ap{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:900px){.week-lanes.has-ap{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.week-lanes.has-ap{grid-template-columns:minmax(0,1fr)}}
+.cg-cell.out{background:repeating-linear-gradient(135deg,#F8FAFC 0 8px,#F1F5F9 8px 16px);opacity:.75}

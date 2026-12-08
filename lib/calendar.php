@@ -14,9 +14,27 @@ const CAL_KINDS = [
 const CAL_LEAD_DAYS = 3; // job due date = post date minus this
 
 function cal_get(int $id): ?array {
-    return row('SELECT c.*, b.name brand_name, b.color brand_color, b.manager_id brand_manager FROM calendars c JOIN brands b ON b.id = c.brand_id WHERE c.id = ?', [$id]);
+    return row('SELECT c.*, b.name brand_name, b.color brand_color, b.manager_id brand_manager, b.cycle_day FROM calendars c JOIN brands b ON b.id = c.brand_id WHERE c.id = ?', [$id]);
 }
-function cal_label(array $c): string { return date('F Y', strtotime($c['month'] . '-01')); }
+// A brand's month can start mid-month (Settings › Brands › month starts on day N), e.g. 15 Dec – 14 Jan.
+function cal_range(array $c): array {
+    $d = max(1, min(28, (int)($c['cycle_day'] ?? 1)));
+    $start = $c['month'] . '-' . sprintf('%02d', $d);
+    $end = date('Y-m-d', strtotime($start . ' +1 month -1 day'));
+    return ['start' => $start, 'end' => $end, 'day' => $d];
+}
+// The days the grid shows: the brand's month, stretched to cover any item planned outside it.
+function cal_grid_range(array $c, array $items): array {
+    $r = cal_range($c);
+    foreach ($items as $it) if ($it['item_date']) { if ($it['item_date'] < $r['start']) $r['start'] = $it['item_date']; if ($it['item_date'] > $r['end']) $r['end'] = $it['item_date']; }
+    return $r;
+}
+function cal_label(array $c): string {
+    $r = cal_range($c);
+    if ($r['day'] === 1) return date('F Y', strtotime($c['month'] . '-01'));
+    $s = strtotime($r['start']); $e = strtotime($r['end']);
+    return date('j M', $s) . ' – ' . date('j M Y', $e);
+}
 function cal_link(string $token): string {
     $base = rtrim((string)cfg('app_url'), '/');
     return cfg('pretty_links', true) ? "$base/c/$token" : "$base/calendar_view.php?t=$token";
@@ -49,7 +67,8 @@ function cal_files(int $itemId): array { return rows('SELECT * FROM calendar_fil
 
 // Months the grid needs: the calendar's month plus any month an item falls in.
 function cal_months(array $c, array $items): array {
-    $m = [$c['month'] => true];
+    $r = cal_range($c);
+    $m = [substr($r['start'], 0, 7) => true, substr($r['end'], 0, 7) => true];
     foreach ($items as $it) if ($it['item_date']) $m[substr($it['item_date'], 0, 7)] = true;
     $m = array_keys($m); sort($m);
     return $m;
@@ -205,7 +224,7 @@ function cal_file_url(array $f, ?string $token = null): string {
 }
 
 // Month grid used by the editor, the client page and the PDF.
-function cal_grid(string $ym, array $items, string $mode = 'app', ?int $calId = null): string {
+function cal_grid(string $ym, array $items, string $mode = 'app', ?int $calId = null, ?array $range = null): string {
     $first = strtotime($ym . '-01');
     $days = (int)date('t', $first); $lead = (int)date('w', $first);
     $by = [];
@@ -216,9 +235,15 @@ function cal_grid(string $ym, array $items, string $mode = 'app', ?int $calId = 
     $cells = (int)ceil(($lead + $days) / 7) * 7;
     for ($i = 0; $i < $cells; $i++) {
         $day = $i - $lead + 1;
+        // Weeks that fall wholly outside the brand's month are left out
+        if ($range && $i % 7 === 0) {
+            $wS = sprintf('%s-%02d', $ym, max(1, $day)); $wE = sprintf('%s-%02d', $ym, min($days, $day + 6));
+            if ($wE < $range['start'] || $wS > $range['end']) { $i += 6; continue; }
+        }
         if ($day < 1 || $day > $days) { $o .= '<div class="cg-cell empty"></div>'; continue; }
         $date = $ym . '-' . sprintf('%02d', $day);
-        $o .= '<div class="cg-cell' . ($date === date('Y-m-d') && $mode === 'app' ? ' today' : '') . '" data-date="' . $date . '"><span class="cg-day">' . $day . '</span>';
+        $out = $range && ($date < $range['start'] || $date > $range['end']);
+        $o .= '<div class="cg-cell' . ($out ? ' out' : '') . ($date === date('Y-m-d') && $mode === 'app' ? ' today' : '') . '" data-date="' . $date . '"><span class="cg-day">' . $day . '</span>';
         foreach ($by[$day] ?? [] as $it) {
             $cls = 'kchip k-' . $it['kind'] . ($mode !== 'pdf' && cal_needs_approval($it) ? ' st-' . $it['client_status'] : '');
             $mark = ($mode !== 'pdf' && cal_needs_approval($it)) ? ['approved' => ' ✓', 'changes' => ' !', 'pending' => ''][$it['client_status']] : '';

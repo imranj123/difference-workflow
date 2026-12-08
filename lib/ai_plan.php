@@ -65,7 +65,7 @@ function plan_xlsx_text(string $path): string {
 function ai_read_plan(array $c, string $text, array $parts): array {
     if (!ai_configured()) throw new RuntimeException('AI is not set up yet. Add the API key to config.php (see Settings › App connectors).');
     if (trim($text) === '' && !$parts) throw new RuntimeException('Upload the content plan or paste it first.');
-    $month = date('F Y', strtotime($c['month'] . '-01'));
+    $month = cal_label($c);
     $postP = implode(', ', array_keys(PLATFORMS['design']));
     $reelP = implode(', ', array_keys(PLATFORMS['reel']));
     $system = "You work for " . cfg('agency', 'a digital marketing agency') . " in Sri Lanka. A manager uploads a social media content plan for the brand \"{$c['brand_name']}\" that was made outside our app "
@@ -73,7 +73,7 @@ function ai_read_plan(array $c, string $text, array $parts): array {
         . "Rules:\n"
         . "- One item per planned post, carousel, reel, story or blog. Keep the plan's order and dates. Don't invent posts that aren't in the plan, and don't merge separate posts.\n"
         . "- kind: 'post' (single image), 'carousel' (several slides), 'reel' (video), 'story' (stories / status) or 'blog' (website article).\n"
-        . "- date: YYYY-MM-DD. The calendar is for $month; if the plan gives only a day or weekday, use $month. If a post has no date at all, use null (it becomes an idea).\n"
+        . "- date: YYYY-MM-DD. The calendar is for $month; if the plan gives only a day or weekday, pick the date inside $month. If a post has no date at all, use null (it becomes an idea).\n"
         . "- title: a short name (e.g. 'Poya greeting', 'Product launch teaser'). concept: the idea, visual direction and key message, copied faithfully from the plan.\n"
         . "- slides: for carousels, the copy for each slide in order (otherwise an empty list).\n"
         . "- caption: the caption if the plan has one, else null. Keep hashtags. Keep the plan's language (Sinhala, Tamil or English).\n"
@@ -154,7 +154,8 @@ function plan_save_items(array $c, array $u, array $items): array {
         $kind = array_key_exists((string)($it['kind'] ?? ''), CAL_KINDS) ? (string)$it['kind'] : 'post';
         $date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($it['date'] ?? '')) && strtotime((string)$it['date']) ? (string)$it['date'] : null;
         $concept = trim((string)($it['concept'] ?? ''));
-        if ($date && substr($date, 0, 7) !== $c['month']) { $concept = 'Planned for ' . date('j M Y', strtotime($date)) . ".\n" . $concept; $date = null; }
+        $rg = cal_range($c);
+        if ($date && ($date < $rg['start'] || $date > $rg['end'])) { $concept = 'Planned for ' . date('j M Y', strtotime($date)) . ".\n" . $concept; $date = null; }
         if (!$date) $ideas++; else $added++;
         $slides = $kind === 'carousel' ? array_values(array_filter(array_map(fn($s) => trim((string)$s), (array)($it['slides'] ?? [])), 'strlen')) : [];
         $plats = in_array($kind, ['story', 'blog'], true) ? [] : array_values(array_unique(array_filter(array_map(fn($p) => trim((string)$p), (array)($it['platforms'] ?? [])), fn($p) => $p !== '')));

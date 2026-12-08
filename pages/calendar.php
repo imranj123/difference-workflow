@@ -136,7 +136,7 @@ page_start($c['brand_name'] . ' · ' . cal_label($c), 'calendars');
     <div class="cal-legend"><?php foreach (['post' => 'Post / carousel', 'reel' => 'Reel', 'story' => 'Story', 'blog' => 'Blog'] as $k => $l): ?><span><i style="background:<?= CAL_KINDS[$k][2] ?>"></i><?= $l ?></span><?php endforeach; ?><span class="muted small">✓ approved · ! changes asked · drag to move</span></div>
     <?php foreach (cal_months($c, $items) as $m): ?>
       <h2 class="cal-month"><?= h(date('F Y', strtotime($m . '-01'))) ?></h2>
-      <?= cal_grid($m, $items, 'app', (int)$c['id']) ?>
+      <?= cal_grid($m, $items, 'app', (int)$c['id'], cal_grid_range($c, $items)) ?>
     <?php endforeach; ?>
     <section class="cal-ideas" data-ideas>
       <h2 class="sec">Ideas <span class="muted small">not on a date yet · drag onto a day to plan it</span></h2>
