@@ -18,7 +18,8 @@ if (is_post()) {
             if ($title === '') throw new RuntimeException('Give the ideation a title.');
             $people = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['people'] ?? [])))));
             if (!$people) throw new RuntimeException('Pick at least one person to send ideas.');
-            q('INSERT INTO idea_boards (brand_id, title, brief, due_date, created_by) VALUES (?, ?, ?, ?, ?)', [(int)post('brand_id') ?: null, $title, mb_substr(post('brief'), 0, 20000) ?: null, preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : null, $u['id']]);
+            $bid = quick_brand($u);
+            q('INSERT INTO idea_boards (brand_id, title, brief, due_date, created_by) VALUES (?, ?, ?, ?, ?)', [$bid ?: null, $title, mb_substr(post('brief'), 0, 20000) ?: null, preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : null, $u['id']]);
             $nid = (int)db()->lastInsertId();
             foreach ($people as $pid) {
                 if ($pid === (int)$u['id']) continue;
@@ -181,7 +182,8 @@ page_start('Ideation', 'ideas'); ?>
   <form method="post" class="card form idea-new" id="new"><?= csrf_field() ?><input type="hidden" name="do" value="create">
     <h2>New ideation</h2>
     <div class="field"><label for="ib_t">Title</label><input id="ib_t" name="title" required maxlength="200" placeholder="e.g. Swarnam Gold Loan – New Year ideas"></div>
-    <div class="field"><label for="ib_b">Client (optional)</label><select id="ib_b" name="brand_id"><option value="">Not for one client</option><?php foreach ($brands as $br): ?><option value="<?= (int)$br['id'] ?>"><?= h($br['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="field"><label for="ib_b">Client (optional)</label><select id="ib_b" name="brand_id"><option value="">Not for one client</option><?php foreach ($brands as $br): ?><option value="<?= (int)$br['id'] ?>"><?= h($br['name']) ?></option><?php endforeach; ?><?= new_brand_option() ?></select></div>
+    <?= new_brand_field() ?>
     <div class="field"><label for="ib_brief">The brief</label><textarea id="ib_brief" name="brief" rows="6" placeholder="Paste what the client asked for, the goal, the audience, any must-haves."></textarea></div>
     <div class="field"><label for="ib_d">Ideas by (optional)</label><input id="ib_d" type="date" name="due_date"></div>
     <fieldset class="field people-pick"><legend>Who should send ideas?</legend>

@@ -117,3 +117,19 @@ function idea_write_up(array $b, array $u): array {
     q('UPDATE idea_boards SET write_up = ?, write_up_at = NOW() WHERE id = ?', [json_encode($res, JSON_UNESCAPED_UNICODE), $b['id']]);
     return $res;
 }
+
+// "+ New client" in a brand picker: makes the brand (Settings › Brands & approvals) on the spot, with sensible defaults.
+function quick_brand(array $u): int {
+    if (post('brand_id') !== '__new') return (int)post('brand_id');
+    if (!in_array($u['role'], ['admin', 'manager'], true)) throw new RuntimeException('Only managers can add a new client.');
+    $name = mb_substr(trim(post('new_brand')), 0, 120);
+    if ($name === '') throw new RuntimeException('Type the new client\'s name.');
+    if ($id = (int)val('SELECT id FROM brands WHERE LOWER(name) = LOWER(?) LIMIT 1', [$name])) { q('UPDATE brands SET active = 1 WHERE id = ?', [$id]); return $id; }
+    $palette = ['#2F6B45', '#2563EB', '#DB2777', '#D97706', '#7C3AED', '#0891B2', '#DC2626', '#65A30D'];
+    q("INSERT INTO brands (name, color, approval_rule, cycle_day) VALUES (?, ?, 'any', 1)", [$name, $palette[crc32($name) % count($palette)]]);
+    $id = (int)db()->lastInsertId();
+    if ($u['role'] !== 'admin') alert_role('admin', $u['name'] . ' added a new client: ' . $name . '. Add the logo, approvers and settings in Settings › Brands. ' . url('settings', ['tab' => 'brands']), null, (int)$u['id']);
+    return $id;
+}
+function new_brand_option(): string { return '<option value="__new">+ Add a new client…</option>'; }
+function new_brand_field(): string { return '<div class="field new-brand" hidden><label for="new_brand">New client\'s name</label><input id="new_brand" name="new_brand" maxlength="120" placeholder="e.g. Laguna Beach Resort"><p class="muted small">It\'s added to Settings › Brands &amp; approvals. Add the logo and approvers there later.</p></div>'; }

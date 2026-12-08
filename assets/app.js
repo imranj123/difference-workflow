@@ -83,6 +83,13 @@
     setTimeout(() => { b.disabled = true; b.classList.add('busy'); b.textContent = hasFile || f.querySelector('[value=import_plan]') ? f.dataset.busy : b.textContent; }, 0);
   }));
 
+  // "+ Add a new client" in brand pickers
+  document.querySelectorAll('select[name=brand_id]').forEach((s) => {
+    const f = s.closest('form') && s.closest('form').querySelector('.new-brand'); if (!f) return;
+    const sync = () => { const on = s.value === '__new'; f.hidden = !on; const i = f.querySelector('input'); i.required = on; if (on) i.focus(); };
+    s.addEventListener('change', sync); sync();
+  });
+
   // Progress track: when a job has moved on since you last looked, the line fills up to the new step.
   const stepsEl = $('.steps[data-task]');
   if (stepsEl) {

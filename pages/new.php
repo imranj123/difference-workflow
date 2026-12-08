@@ -8,7 +8,7 @@ $err = '';
 if (is_post()) {
     check_csrf();
     $d = [
-        'brand_id' => (int)post('brand_id'), 'title' => mb_substr(post('title'), 0, 200), 'brief' => post('brief'), 'caption' => post('caption'),
+        'brand_id' => 0, 'title' => mb_substr(post('title'), 0, 200), 'brief' => post('brief'), 'caption' => post('caption'),
         'platform' => platforms_from_post((array)($_POST['platforms'] ?? []), post('platform_other')), 'due_date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : '',
         'designer_id' => (int)post('designer_id'), 'job_type' => in_array(post('job_type'), ['reel', 'blog'], true) ? post('job_type') : 'design', 'reel_format' => post('reel_format') === 'story' ? 'story' : 'reel', 'design_format' => post('design_format') === 'carousel' ? 'carousel' : 'static', 'slide_count' => (int)post('slide_count'), 'is_print' => post('is_print') === '1', 'urgent' => post('urgent') === '1', 'urgent_note' => mb_substr(post('urgent_note'), 0, 255), 'print_specs' => mb_substr(post('print_specs'), 0, 255), 'source_message_id' => (int)post('msg'), 'send' => post('go') !== 'save',
     ];
@@ -19,9 +19,10 @@ if (is_post()) {
     else $d['print_specs'] = '';
     // Client work or internal (agency) work. Internal work skips the client approval step.
     $d['internal'] = post('work_for') === 'internal';
+    try { $d['brand_id'] = quick_brand($u); } catch (RuntimeException $e) { $err = $e->getMessage(); }
     if ($d['internal'] && !$d['brand_id']) $d['brand_id'] = $internalId;
     if (!$d['internal'] && $d['brand_id'] === $internalId) $d['brand_id'] = 0;
-    if (!$d['brand_id'] || !brand_get($d['brand_id'])) $err = 'Pick a brand.';
+    if (!$err && (!$d['brand_id'] || !brand_get($d['brand_id']))) $err = 'Pick a brand.';
     elseif ($d['title'] === '') $err = 'Give the post a title.';
     else {
         $id = create_task($u, $d);
@@ -109,7 +110,9 @@ page_start('New request', 'board');
     <select id="brand_id" name="brand_id" data-internal="<?= $internalId ?>"><option value="">Choose a brand</option>
       <option value="<?= $internalId ?>" data-internal-opt <?= $sel === $internalId ? 'selected' : '' ?>><?= h(val('SELECT name FROM brands WHERE id = ?', [$internalId])) ?></option>
       <?php foreach ($brands as $b): ?><option value="<?= $b['id'] ?>" <?= $sel === (int)$b['id'] ? 'selected' : '' ?>><?= h($b['name']) ?></option><?php endforeach; ?>
+      <?php if (in_array($u['role'], ['admin', 'manager'], true)): ?><?= new_brand_option() ?><?php endif; ?>
     </select></div>
+  <?= new_brand_field() ?>
   <div class="field"><label for="title">Title</label><input id="title" name="title" required maxlength="200" placeholder="e.g. Poya day greeting post" value="<?= h(post('title')) ?>"></div>
   <div class="field"><label for="brief">Brief</label><textarea id="brief" name="brief" rows="5" placeholder="What the client asked for, key message, sizes, references. You can paste text or images (Ctrl+V)."><?= h(post('brief') ?: ($msg['body'] ?? '')) ?></textarea>
     <p class="muted small paste-hint">Paste text from WhatsApp or email. Pasted screenshots or images are added to Reference files below.</p></div>
