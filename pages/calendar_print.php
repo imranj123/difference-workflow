@@ -77,16 +77,34 @@ html,body{margin:0;background:#3a3a3a;font-family:Arial,Helvetica,sans-serif;-we
   </div></section>
 <?php endforeach; ?>
 
-<?php foreach ($pages as $it): $files = array_values(array_filter(cal_files((int)$it['id']), $img)); $slides = $it['kind'] === 'carousel' ? array_values(array_filter($it['slides_list'], fn($s) => trim((string)$s) !== '')) : []; ?>
+<?php
+// Long text is split into pages that follow the post in order, instead of being cut off.
+$split = function (string $txt, int $max): array {
+    $txt = trim($txt); if (mb_strlen($txt) <= $max) return [$txt];
+    $parts = []; $cur = '';
+    foreach (preg_split('/(?<=[.!?\n])\s+/u', $txt) as $sent) {
+        if ($cur !== '' && mb_strlen($cur) + mb_strlen($sent) + 1 > $max) { $parts[] = $cur; $cur = ''; }
+        $cur .= ($cur === '' ? '' : ' ') . $sent;
+        while (mb_strlen($cur) > $max) { $parts[] = mb_substr($cur, 0, $max); $cur = mb_substr($cur, $max); }
+    }
+    if ($cur !== '') $parts[] = $cur;
+    return $parts;
+};
+foreach ($pages as $it): $files = array_values(array_filter(cal_files((int)$it['id']), $img)); $slides = $it['kind'] === 'carousel' ? array_values(array_filter($it['slides_list'], fn($s) => trim((string)$s) !== '')) : [];
+  $cParts = $split((string)$it['concept'], $files ? 700 : 1500); $it['concept'] = array_shift($cParts); ?>
 <section class="slide page"><span class="tag"><?= h($it['heading']) ?></span>
   <p class="meta"><?= h(date('l j F', strtotime($it['item_date']))) ?> · <?= h(CAL_KINDS[$it['kind']][1]) ?><?= $it['platforms'] ? ' · ' . h($it['platforms']) : '' ?></p>
   <div class="body">
     <?php if (trim((string)$it['concept']) !== '' || $it['caption']): ?><div class="<?= $files ? 'side' : '' ?>"><?php if (trim((string)$it['concept']) !== ''): ?><div class="concept"><?= h(trim((string)$it['concept'])) ?></div><?php endif; ?><?php if ($it['caption']): ?><div class="cap"><b>Caption:</b> <?= nl2br(h((string)$it['caption'])) ?></div><?php endif; ?></div><?php endif; ?>
     <?php if ($files): ?><div class="imgs<?= count($files) > 3 ? ' many' : '' ?>"><?php foreach (array_slice($files, 0, 8) as $f): ?><figure><?php if ($f['label']): ?><figcaption><?= h($f['label']) ?>:</figcaption><?php endif; ?><img src="<?= h(cal_file_url($f)) ?>" alt=""></figure><?php endforeach; ?></div><?php endif; ?>
   </div></section>
+<?php foreach ($cParts as $more): ?>
+<section class="slide page"><span class="tag"><?= h($it['heading']) ?> (continued)</span>
+  <div class="body"><div><div class="concept"><?= h($more) ?></div></div></div></section>
+<?php endforeach; ?>
 <?php if ($slides): foreach (array_chunk($slides, 8) as $chunk => $part): ?>
-<section class="slide page"><span class="tag"><?= h($it['heading']) ?></span>
-  <div class="slides"><?php foreach ($part as $k => $s): $lines = preg_split('/\R/', trim((string)$s), 2); ?><div><span class="sn">Slide <?= $chunk * 8 + $k + 1 ?></span><?= h($lines[0]) ?><?php if (isset($lines[1])): ?><br><?= nl2br(h($lines[1])) ?><?php endif; ?></div><?php endforeach; ?></div></section>
+<section class="slide page"><span class="tag"><?= h($it['heading']) ?> · slide copy<?= count($slides) > 8 ? ' (' . ($chunk + 1) . ' of ' . (int)ceil(count($slides) / 8) . ')' : '' ?></span>
+  <div class="slides" style="column-fill:auto"><?php foreach ($part as $k => $s): $lines = preg_split('/\R/', trim((string)$s), 2); ?><div><span class="sn">Slide <?= $chunk * 8 + $k + 1 ?></span><?= h($lines[0]) ?><?php if (isset($lines[1])): ?><br><?= nl2br(h($lines[1])) ?><?php endif; ?></div><?php endforeach; ?></div></section>
 <?php endforeach; endif; endforeach; ?>
 
 <?php foreach ($ideas as $it): $files = array_values(array_filter(cal_files((int)$it['id']), $img)); ?>
