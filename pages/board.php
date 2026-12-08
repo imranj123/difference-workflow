@@ -38,11 +38,11 @@ page_start('Board', 'board');
 </header>
 
 <section class="stats sum-strip" aria-label="Who has what">
-  <a class="stat hot" href="<?= h(url('mine')) ?>"><span>Waiting on you</span><b><?= $n ?></b></a>
-  <div class="stat"><span><?= $vt === 'reel' ? 'In editing' : ($vt === 'design' ? 'In design' : 'In design / editing') ?></span><b><?= count($by['design']) ?></b></div>
-  <div class="stat"><span>With clients</span><b><?= count($by['client']) ?></b></div>
-  <div class="stat good"><span>Ready to post</span><b><?= count($by['ready']) ?></b></div>
-  <a class="stat <?= $late ? 'bad' : '' ?>" href="<?= h(url('board', array_filter(['brand' => $brand ?: null, 'f' => 'late']))) ?>"><span>Overdue</span><b><?= count($late) ?></b></a>
+  <a class="stat hot s-wait" href="<?= h(url('mine')) ?>"><i class="st-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h4l2 3h4l2-3h4M4 13V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></i><span>Waiting on you</span><b><?= $n ?></b></a>
+  <div class="stat s-design"><i class="st-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></i><span><?= $vt === 'reel' ? 'In editing' : ($vt === 'design' ? 'In design' : 'In design / editing') ?></span><b><?= count($by['design']) ?></b></div>
+  <div class="stat s-client"><i class="st-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19a4 4 0 0 0-8 0M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M20 18a3 3 0 0 0-3-3M4 18a3 3 0 0 1 3-3"/></svg></i><span>With clients</span><b><?= count($by['client']) ?></b></div>
+  <div class="stat good s-ready"><i class="st-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"/></svg></i><span>Ready to post</span><b><?= count($by['ready']) ?></b></div>
+  <a class="stat s-late <?= $late ? 'bad' : '' ?>" href="<?= h(url('board', array_filter(['brand' => $brand ?: null, 'f' => 'late']))) ?>"><i class="st-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18"/></svg></i><span>Overdue</span><b><?= count($late) ?></b></a>
 </section>
 
 <div class="toolbar">
@@ -78,7 +78,7 @@ $card = fn(array $t, string $key): string => job_card($t, $key, $u);
 <div class="board-wrap">
   <div class="board">
     <?php foreach (STAGES as $key => [$label, $owner, $hint]): ?>
-      <section class="col" aria-label="<?= h($label) ?>">
+      <section class="col" data-stage="<?= h($key) ?>" aria-label="<?= h($label) ?>">
         <div class="col-head"><span class="dot" style="background:<?= STAGE_COLORS[$key] ?>"></span><h2><?= h($key === 'design' ? ($vt === 'reel' ? 'In editing' : ($vt === 'design' ? 'In design' : ($vt === 'blog' ? 'Writing' : $label))) : $label) ?></h2><span class="n"><?= count($by[$key]) ?></span></div>
         <div class="col-hint"><?= $key === 'posted' ? 'Last 2 months · older ones are in <a href="' . h(url('archive')) . '">Archive</a>' : h($hint) ?></div>
         <?php foreach ($by[$key] as $t): ?>

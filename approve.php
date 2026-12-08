@@ -28,7 +28,7 @@ if (!$a && $tok !== '' && ($grp = rows('SELECT * FROM approvals WHERE group_toke
         ?><!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title><?= h($gt['title']) ?> · Approval · <?= h(cfg('agency')) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= h(asset('app.css')) ?>"></head>
 <body class="client-page">
 <header class="cl-head"><img class="mark" src="<?= h(rtrim((string)cfg('app_url'), '/') . '/assets/logo-128.png') ?>" alt=""><div><b><?= h(cfg('agency')) ?></b><small>Approval request · no sign-in needed</small></div></header>
@@ -190,7 +190,7 @@ header('Referrer-Policy: no-referrer');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= $t ? h($t['title']) . ' · ' : '' ?>Approval · <?= h(cfg('agency')) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= h(asset('app.css')) ?>">
 </head>
 <body class="client-page">

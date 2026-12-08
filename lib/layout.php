@@ -51,7 +51,7 @@ function page_start(string $title, string $active = ''): void {
 <link rel="icon" type="image/png" sizes="128x128" href="<?= h(rtrim((string)cfg('app_url'), '/') . '/assets/logo-128.png') ?>">
 <title><?= h($title) ?> · <?= h(cfg('app_name')) ?></title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= h(asset('app.css')) ?>">
 <link rel="manifest" href="<?= h(rtrim((string)cfg('app_url'), '/') . '/manifest.json') ?>">
 </head>
@@ -200,25 +200,26 @@ function job_card(array $t, string $key, array $u, ?array $note = null, bool $pl
     $artN = (int)$t['art_n'];
     ob_start(); ?>
           <a class="tcard tc2 tone-<?= $tone ?><?= view_layout() === 'list' ? ' qcard' : '' ?><?= $mine ? ' mine' : '' ?><?= $urgent ? ' urgent' : '' ?>" href="<?= h(url('task', ['id' => $t['id']])) ?>" style="--sc:<?= h(STAGE_COLORS[$t['stage']] ?? '#64748B') ?>">
-            <?php if ($showThumb): ?>
+            <span class="tc-body">
+              <span class="tc-meta2"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 20) ?><span class="tc-brand"><?= h($t['brand_name']) ?></span>
+                <?php if ($t['designer_name']): ?><?= avatar($t['designer_name'], 22) ?><?php endif; ?></span>
+              <?php if ($showThumb): ?>
               <span class="tc-thumb<?= is_reel($t) ? ' tall' : '' ?>"><img src="<?= h(rtrim((string)cfg('app_url'), '/') . '/thumb.php?id=' . (int)$th[0]) ?>" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('none')">
                 <?php if ($isVid || is_reel($t)): ?><span class="tc-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></span><?php endif; ?>
                 <?php if (is_carousel($t) && $artN > 1): ?><span class="tc-badge">1 / <?= $artN ?></span><?php endif; ?>
                 <?php if ((int)$th[2] !== (int)$t['version']): ?><span class="tc-badge old">v<?= (int)$th[2] ?></span><?php endif; ?>
               </span>
             <?php endif; ?>
-            <span class="tc-body">
-              <span class="tc-st"><span class="tc-dot"><?php if ($urgent): ?><i class="tc-ping"></i><?php endif; ?></span><span class="tc-stt"><?= h($st) ?></span><span class="tc-kind"><?= is_internal($t) ? 'Internal · ' : '' ?><?= $kind !== 'Post' ? h($kind) . ' ' : '' ?>v<?= (int)$t['version'] ?></span></span>
               <strong><?= h($t['title']) ?></strong>
+              <span class="tc-pills"><span class="tc-type k-<?= strtolower(str_replace(' ', '', $kind)) ?>"><?= is_internal($t) ? 'Internal · ' : '' ?><?= h($kind) ?> v<?= (int)$t['version'] ?></span></span>
+              <span class="tc-st"><span class="tc-dot"><?php if ($urgent): ?><i class="tc-ping"></i><?php endif; ?></span><span class="tc-stt"><?= h($st) ?></span></span>
               <?php $brief = trim(preg_replace('/\s+/u', ' ', preg_replace('/^From the .{3,40} content calendar: .*?, posting on [^.]*\.\s*/su', '', (string)($t['brief'] ?? '')))); if ($brief !== ''): ?><span class="tc-brief"><?= h(mb_strimwidth($brief, 0, 220, '…')) ?></span><?php endif; ?>
               <?php if ($urgent && $t['urgent_note']): ?><span class="tc-note"><?= h(mb_strimwidth((string)$t['urgent_note'], 0, 60, '…')) ?></span><?php endif; ?>
               <?php if ($note): ?><span class="tc-quote"><b><?= h($note['actor']) ?>:</b> <?= h(mb_strimwidth((string)$note['text'], 0, 140, '…')) ?></span><?php endif; ?>
               <?php if ($platforms && trim((string)$t['platform']) !== ''): ?><span class="tc-plat"><?= h((string)$t['platform']) ?></span><?php endif; ?>
               <?php if ((int)$t['late_changes'] > 0): ?><span class="appr-mini late">Changed after approval ×<?= (int)$t['late_changes'] ?></span><?php endif; ?>
-              <span class="tc-meta2"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 18) ?><span class="tc-brand"><?= h($t['brand_name']) ?></span>
-                <?php if ($t['designer_name']): ?><?= avatar($t['designer_name'], 22) ?><?php endif; ?></span>
+              <span class="tc-progrow" aria-hidden="true"><span class="tc-prog"><i style="width:<?= $pct ?>%"></i></span><span class="tc-pct"><?= $pct ?>%</span></span>
             </span>
-            <span class="tc-prog" aria-hidden="true"><i style="width:<?= $pct ?>%"></i></span>
           </a>
 <?php return (string)ob_get_clean();
 }

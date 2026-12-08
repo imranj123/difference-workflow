@@ -96,7 +96,7 @@ header('Referrer-Policy: no-referrer');
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title><?= $s && $ok ? h($s['title']) . ' · ' : '' ?>Files · <?= h(cfg('agency')) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?= h(asset('app.css')) ?>">
 </head>
 <body class="client-page">
