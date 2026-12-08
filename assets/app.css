@@ -2080,3 +2080,25 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0
 .brief-pics img{width:112px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#e5e7eb);transition:transform .15s}
 .brief-pics a:hover img{transform:scale(1.03)}
 .brief-links{margin:0;padding-left:18px;display:grid;gap:4px;word-break:break-all}
+
+/* Login on the light theme: dark text on a soft green panel; compact on phones */
+.login-side{background:#EAF3EC;color:#334155}
+.login-side h1{color:#14532D}
+.login-side p{color:#475569}
+.login-steps b{color:#1F2937}
+.login-steps li{color:#64748B}
+@media (max-width:700px){
+  .login-side{flex-basis:100%;padding:24px 22px;gap:14px;justify-content:flex-start}
+  .login-side h1{font-size:26px}
+  .login-side p{font-size:15px;margin-top:6px}
+  .login-steps{display:none}
+  .login{min-height:0}
+  .login-main{padding:20px 16px 40px;place-items:start center}
+}
+/* Mood board on phones: show the empty message, one column on narrow screens */
+@media (max-width:700px){
+  .mb-empty{position:static;grid-column:1/-1;padding:28px 8px;text-align:center;color:#6B7280}
+  .mb-canvas{min-height:120px}
+}
+@media (max-width:480px){ .mb-canvas{grid-template-columns:1fr} }
+.login-side .logo.light span,.login-side .logo span{color:#14532D}
