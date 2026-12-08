@@ -2073,3 +2073,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0
 .idea-new .actions .btn{width:100%}
 .idea-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:#fff;border:1.5px dashed var(--line2);border-radius:18px;padding:48px 24px;color:var(--pri)}
 .idea-empty b{color:var(--ink);font-size:17px}.idea-empty .muted{max-width:380px}
+
+/* Brief pictures and links (ideation) */
+.brief-refs{margin-top:12px;display:grid;gap:10px}
+.brief-pics{display:flex;flex-wrap:wrap;gap:8px}
+.brief-pics img{width:112px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#e5e7eb);transition:transform .15s}
+.brief-pics a:hover img{transform:scale(1.03)}
+.brief-links{margin:0;padding-left:18px;display:grid;gap:4px;word-break:break-all}

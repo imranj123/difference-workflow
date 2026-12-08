@@ -21,6 +21,8 @@ if (is_post()) {
             $bid = quick_brand($u);
             q('INSERT INTO idea_boards (brand_id, title, brief, due_date, created_by) VALUES (?, ?, ?, ?, ?)', [$bid ?: null, $title, mb_substr(post('brief'), 0, 20000) ?: null, preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : null, $u['id']]);
             $nid = (int)db()->lastInsertId();
+            $refs = ['links' => brief_links_from(post('brief_links')), 'pics' => brief_save_pics($nid, $_FILES['brief_pics'] ?? [])];
+            if ($refs['links'] || $refs['pics']) q('UPDATE idea_boards SET brief_refs = ? WHERE id = ?', [json_encode($refs), $nid]);
             foreach ($people as $pid) {
                 if ($pid === (int)$u['id']) continue;
                 q('INSERT IGNORE INTO idea_people (board_id, user_id) VALUES (?, ?)', [$nid, $pid]);
@@ -90,6 +92,7 @@ if ($b) {
 <?php if ($tab === 'board'): ?>
 <details class="card fold brief-fold" <?= !val('SELECT 1 FROM ideas WHERE board_id = ? AND user_id = ?', [$b['id'], $u['id']]) ? 'open' : '' ?>><summary><span><h2>The brief</h2><span class="muted small">What the client asked for</span></span></summary>
   <div class="brief-text"><?= $b['brief'] ? nl2br(h((string)$b['brief'])) : '<span class="muted">No brief written.</span>' ?></div>
+  <?= brief_refs_html($b) ?>
   <p class="muted small">On this board: <?= h(implode(', ', array_column($people, 'name')) ?: 'nobody yet') ?></p>
   <?php if ($lead): $left = array_filter($team, fn($p) => !in_array($p['id'], array_column($people, 'id')) && (int)$p['id'] !== (int)$u['id']); if ($left): ?>
     <form method="post" class="invite-more"><?= csrf_field() ?><input type="hidden" name="do" value="invite">
@@ -179,12 +182,14 @@ page_start('Ideation', 'ideas'); ?>
     <?php endforeach; ?>
   </div>
   <?php if ($canCreate): ?>
-  <form method="post" class="card form idea-new" id="new"><?= csrf_field() ?><input type="hidden" name="do" value="create">
+  <form method="post" class="card form idea-new" id="new" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="do" value="create">
     <h2>New ideation</h2>
     <div class="field"><label for="ib_t">Title</label><input id="ib_t" name="title" required maxlength="200" placeholder="e.g. Swarnam Gold Loan – New Year ideas"></div>
     <div class="field"><label for="ib_b">Client (optional)</label><select id="ib_b" name="brand_id"><option value="">Not for one client</option><?php foreach ($brands as $br): ?><option value="<?= (int)$br['id'] ?>"><?= h($br['name']) ?></option><?php endforeach; ?><?= new_brand_option() ?></select></div>
     <?= new_brand_field() ?>
     <div class="field"><label for="ib_brief">The brief</label><textarea id="ib_brief" name="brief" rows="6" placeholder="Paste what the client asked for, the goal, the audience, any must-haves."></textarea></div>
+    <div class="field"><label for="ib_pics">Pictures (optional)</label><input id="ib_pics" type="file" name="brief_pics[]" accept="image/*" multiple data-shrink><span class="hint">Up to 12. References, the client's samples, screenshots.</span></div>
+    <div class="field"><label for="ib_links">Links (optional)</label><textarea id="ib_links" name="brief_links" rows="2" placeholder="One per line: Instagram posts, YouTube, Pinterest, websites"></textarea></div>
     <div class="field"><label for="ib_d">Ideas by (optional)</label><input id="ib_d" type="date" name="due_date"></div>
     <fieldset class="field people-pick"><legend>Who should send ideas?</legend>
       <?php foreach ($team as $p): if ((int)$p['id'] === (int)$u['id']) continue; ?><label class="check"><input type="checkbox" name="people[]" value="<?= (int)$p['id'] ?>"> <?= h($p['name']) ?> <span class="muted small"><?= h($p['role'] === 'designer' ? 'designer / editor' : $p['role']) ?></span></label><?php endforeach; ?>

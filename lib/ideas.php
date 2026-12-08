@@ -133,3 +133,42 @@ function quick_brand(array $u): int {
 }
 function new_brand_option(): string { return '<option value="__new">+ Add a new client…</option>'; }
 function new_brand_field(): string { return '<div class="field new-brand" hidden><label for="new_brand">New client\'s name</label><input id="new_brand" name="new_brand" maxlength="120" placeholder="e.g. Laguna Beach Resort"><p class="muted small">It\'s added to Settings › Brands &amp; approvals. Add the logo and approvers there later.</p></div>'; }
+
+// Pictures and links attached to an ideation brief. Stored as JSON: {"links":[...],"pics":["brief_ab12.jpg",...]}
+function brief_refs(array $b): array {
+    $r = json_decode((string)($b['brief_refs'] ?? ''), true);
+    return ['links' => array_values((array)($r['links'] ?? [])), 'pics' => array_values((array)($r['pics'] ?? []))];
+}
+function brief_links_from(string $text): array {
+    $out = [];
+    foreach (preg_split('/[\s,]+/', $text) as $l) {
+        if ($l === '') continue;
+        if (!preg_match('~^https?://~i', $l)) $l = 'https://' . $l;
+        if (filter_var($l, FILTER_VALIDATE_URL) && preg_match('~^https?://~i', $l)) $out[] = mb_substr($l, 0, 1000);
+    }
+    return array_slice(array_values(array_unique($out)), 0, 20);
+}
+function brief_save_pics(int $boardId, array $files): array {
+    $out = [];
+    if (empty($files['name']) || !is_array($files['name'])) return $out;
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    foreach ($files['name'] as $k => $_) {
+        if (count($out) >= 12) break;
+        if (($files['error'][$k] ?? 1) !== UPLOAD_ERR_OK) continue;
+        $tmp = $files['tmp_name'][$k];
+        $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->file($tmp);
+        if (!isset($ext[$mime]) || !@getimagesize($tmp)) continue;
+        $name = 'brief_' . bin2hex(random_bytes(6)) . '.' . $ext[$mime];
+        if (move_uploaded_file($tmp, idea_dir($boardId) . '/' . $name)) $out[] = $name;
+    }
+    return $out;
+}
+function brief_pic_url(int $boardId, string $f): string { return rtrim((string)cfg('app_url'), '/') . '/idea_img.php?b=' . $boardId . '&f=' . rawurlencode($f); }
+function brief_refs_html(array $b): string {
+    $r = brief_refs($b);
+    if (!$r['links'] && !$r['pics']) return '';
+    $h = '<div class="brief-refs">';
+    if ($r['pics']) { $h .= '<div class="brief-pics">'; foreach ($r['pics'] as $f) { $u = h(brief_pic_url((int)$b['id'], $f)); $h .= '<a href="' . $u . '" target="_blank" rel="noopener"><img src="' . $u . '" alt="Brief picture" loading="lazy"></a>'; } $h .= '</div>'; }
+    if ($r['links']) { $h .= '<ul class="brief-links">'; foreach ($r['links'] as $l) $h .= '<li><a href="' . h($l) . '" target="_blank" rel="noopener noreferrer">' . h(preg_replace('~^https?://(www\.)?~', '', $l)) . '</a></li>'; $h .= '</ul>'; }
+    return $h . '</div>';
+}
