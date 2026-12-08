@@ -117,6 +117,17 @@ page_start($t['title'], 'board');
   </div>
   <?php if (in_array($role, ['admin', 'manager'], true) && $t['stage'] !== 'posted'): ?>
   <div class="head-acts">
+    <?php if (in_array($role, ['admin', 'manager'], true) && $t['stage'] !== 'posted'): if ((int)$t['on_hold']): ?>
+      <form method="post"><?= csrf_field() ?><?= $act('unhold', icon('play', 16) . 'Take off hold', 'sm pri') ?></form>
+    <?php else: ?>
+      <details class="urgent-pop"><summary class="btn sm hold-btn"><?= icon('pause', 16) ?>Put on hold</summary>
+        <form method="post" class="form pop-card"><?= csrf_field() ?>
+          <p class="muted small">Tells the editor to stop work on it. The job stays paused, with no late warnings, until you take it off hold.</p>
+          <div class="field"><label for="h_note">Why (optional)</label><input id="h_note" name="note" maxlength="255" placeholder="Client is sending new footage"></div>
+          <?= $act('hold', 'Put on hold', 'pri') ?>
+        </form>
+      </details>
+    <?php endif; endif; ?>
     <?php if ((int)$t['urgent']): ?>
       <form method="post"><?= csrf_field() ?><?= $act('not_urgent', 'Remove urgent', 'sm') ?></form>
     <?php else: ?>
@@ -137,6 +148,7 @@ page_start($t['title'], 'board');
     <?php endforeach; ?>
   </ol>
 </header>
+<?php if ((int)$t['on_hold'] && $t['stage'] !== 'posted'): ?><div class="hold-banner"><?= icon('pause', 16) ?><span><b>On hold</b><?= $t['hold_by'] ? ' · put on hold by ' . h($t['hold_by']) : '' ?><?= $t['hold_at'] ? ' ' . h(ago($t['hold_at'])) : '' ?><?= $t['hold_note'] ? ': ' . h($t['hold_note']) : '' ?>. Please don't work on it until it's taken off hold.</span></div><?php endif; ?>
 <?php $ownerTxt = $t['stage'] === 'posted' ? 'Done' : who_owns($t); $creator = $t['created_by'] ? val('SELECT name FROM users WHERE id = ?', [$t['created_by']]) : null; ?>
 <dl class="facts">
   <div><dt>Brand</dt><dd><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 18) ?><?= h($t['brand_name']) ?></dd></div>

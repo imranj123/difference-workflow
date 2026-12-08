@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 43) return;
+    if ($v >= 44) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -436,6 +436,9 @@ function migrate(): void {
     // v43: client's country on agreements
     if (!$has('agreements', 'country')) db()->exec("ALTER TABLE agreements ADD COLUMN country VARCHAR(60) NOT NULL DEFAULT 'Sri Lanka'");
     set_setting('schema_version', '43');
+    // v44: put a job on hold
+    if (!$has('tasks', 'on_hold')) db()->exec('ALTER TABLE tasks ADD COLUMN on_hold TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN hold_note VARCHAR(255) NULL, ADD COLUMN hold_by VARCHAR(120) NULL, ADD COLUMN hold_at DATETIME NULL');
+    set_setting('schema_version', '44');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -946,6 +949,22 @@ function do_action_inner(array $t, array $u, string $act, array $in): string {
             log_event((int)$t['id'], $u, 'removed ' . ['art' => 'artwork', 'print' => 'print file', 'ref' => 'reference file'][$f['kind']] . ' ' . $f['name']);
             return 'Removed ' . $f['name'] . '.' . ($inDrive ? ' (It could not be moved to the Drive bin, so delete it there if needed.)' : ' It is in the Google Drive bin if you need it back.');
 
+        case 'hold':
+            $need('admin', 'manager');
+            if ($t['stage'] === 'posted') throw new RuntimeException('This job is already finished.');
+            $why = mb_substr($note, 0, 255);
+            q('UPDATE tasks SET on_hold = 1, hold_note = ?, hold_by = ?, hold_at = NOW() WHERE id = ?', [$why ?: null, $u['name'], $t['id']]);
+            log_event($t['id'], $u, 'put it ON HOLD' . ($why ? ": $why" : ''));
+            if ($t['designer_id'] && (int)$t['designer_id'] !== (int)$u['id']) alert_user(user_get((int)$t['designer_id']), "On hold: $title. Please stop work on it until it's taken off hold." . ($why ? " ($why)" : '') . " $link", $t['id']);
+            return 'Job is on hold. ' . ($t['designer_name'] ?: 'The editor') . ' was told to stop until you take it off hold.';
+
+        case 'unhold':
+            $need('admin', 'manager');
+            q('UPDATE tasks SET on_hold = 0, hold_note = NULL, hold_by = NULL, hold_at = NULL WHERE id = ?', [$t['id']]);
+            log_event($t['id'], $u, 'took it off hold');
+            if ($t['designer_id'] && (int)$t['designer_id'] !== (int)$u['id']) alert_user(user_get((int)$t['designer_id']), "Back on: $title is off hold. You can carry on with it. $link", $t['id']);
+            return 'Taken off hold. ' . ($t['designer_name'] ?: 'The editor') . ' was told to carry on.';
+
         case 'urgent':
             $need('admin', 'manager');
             if ($t['stage'] === 'posted') throw new RuntimeException('This job is already finished.');
@@ -1379,7 +1398,7 @@ function link_source(string $url): string {
 // Urgent jobs that are waiting on this person right now.
 function my_urgent(array $u): array {
     if ($u['role'] === 'client') return [];
-    $list = rows("SELECT t.*, d.name designer_name FROM tasks t LEFT JOIN users d ON d.id = t.designer_id WHERE t.urgent = 1 AND t.stage <> 'posted' ORDER BY t.due_date IS NULL, t.due_date");
+    $list = rows("SELECT t.*, d.name designer_name FROM tasks t LEFT JOIN users d ON d.id = t.designer_id WHERE t.urgent = 1 AND t.on_hold = 0 AND t.stage <> 'posted' ORDER BY t.due_date IS NULL, t.due_date");
     return array_values(array_filter($list, fn($t) => waiting_on_me($t, $u)));
 }
 

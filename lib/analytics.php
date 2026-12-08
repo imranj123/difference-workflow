@@ -71,7 +71,7 @@ function analytics_data(string $ym): array {
         ];
         if ($live) {
             $r['in_hand'] = (int)val("SELECT COUNT(*) FROM tasks WHERE designer_id = ? AND stage IN ('design','printfile')", [$id]);
-            $r['overdue_now'] = (int)val("SELECT COUNT(*) FROM tasks WHERE designer_id = ? AND stage IN ('design','printfile') AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$id, $dueTime]);
+            $r['overdue_now'] = (int)val("SELECT COUNT(*) FROM tasks WHERE designer_id = ? AND stage IN ('design','printfile') AND on_hold = 0 AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$id, $dueTime]);
         }
         $measured = $r['on_time'] + $r['late'];
         $r['rate'] = $measured ? (int)round($r['on_time'] * 100 / $measured) : null;
@@ -95,7 +95,7 @@ function analytics_data(string $ym): array {
         'avg_hours' => $w ? round(array_sum(array_map(fn($x) => $x[0] * $x[1], $hrs)) / $w, 1) : null,
         'changes' => (int)$t['changes'],
         'in_hand' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE stage IN ('design','printfile')") : null,
-        'overdue_now' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE stage NOT IN ('posted') AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$dueTime]) : null,
+        'overdue_now' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE stage NOT IN ('posted') AND on_hold = 0 AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$dueTime]) : null,
     ];
 
     // Work delivered (submitted for review) each day of the month
@@ -117,7 +117,7 @@ function analytics_data(string $ym): array {
     }
 
     $overdue = $live ? rows("SELECT t.id, t.title, t.due_date, t.stage, t.is_print, t.job_type, u.name worker FROM tasks t LEFT JOIN users u ON u.id = t.designer_id
-        WHERE t.stage <> 'posted' AND t.due_date IS NOT NULL AND TIMESTAMP(t.due_date, ?) < NOW() ORDER BY t.due_date LIMIT 30", [$dueTime]) : [];
+        WHERE t.stage <> 'posted' AND t.on_hold = 0 AND t.due_date IS NOT NULL AND TIMESTAMP(t.due_date, ?) < NOW() ORDER BY t.due_date LIMIT 30", [$dueTime]) : [];
 
     // Sending approval links to the client, after the account lead approves internally.
     // One row per job version: when links were made, when the first one went out, who sent it, and when the client replied.
@@ -183,7 +183,7 @@ function analytics_data(string $ym): array {
             'own_rate' => $all ? (int)round($mine * 100 / $all) : null,
             'to_send_now' => $live ? (int)val("SELECT COUNT(DISTINCT t.id) FROM tasks t JOIN approvals a ON a.task_id = t.id AND a.version = t.version WHERE t.brand_id IN ($in) AND t.stage = 'client' AND a.status = 'pending' AND a.forwarded_from IS NULL AND a.sent_at IS NULL") : 0,
             'to_post_now' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE brand_id IN ($in) AND stage = 'ready'") : 0,
-            'overdue_now' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE brand_id IN ($in) AND stage <> 'posted' AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$dueTime]) : 0,
+            'overdue_now' => $live ? (int)val("SELECT COUNT(*) FROM tasks WHERE brand_id IN ($in) AND stage <> 'posted' AND on_hold = 0 AND due_date IS NOT NULL AND TIMESTAMP(due_date, ?) < NOW()", [$dueTime]) : 0,
         ];
     }
     $noManager = array_column(rows('SELECT name FROM brands WHERE manager_id IS NULL AND active = 1 AND is_internal = 0 ORDER BY name'), 'name');

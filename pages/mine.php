@@ -19,7 +19,8 @@ $dueTs = fn(array $t) => $t['due_date'] ? strtotime((string)$t['due_date']) : nu
 $lanes = ['catch' => [], 'week' => [], 'later' => []];
 // Approvals (brief, internal review, client, posting) are shown apart from the work to make.
 $apGroups = ['brief' => ['Brief approvals', []], 'review' => ['Internal review', []], 'request' => ['New requests to check', []], 'client' => ['Send to the client', []], 'ready' => ['Ready to post', []]];
-$work = [];
+$work = []; $held = array_values(array_filter($mine, fn($t) => (int)$t['on_hold']));
+$mine = array_values(array_filter($mine, fn($t) => !(int)$t['on_hold']));
 foreach ($mine as $t) { if (isset($apGroups[$t['stage']])) $apGroups[$t['stage']][1][] = $t; else $work[] = $t; }
 foreach ($work as $t) {
     $d = $dueTs($t);
@@ -107,6 +108,10 @@ $calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $wha
   </section>
 </div>
 
+<?php if ($held): ?>
+  <details class="card fold with-others"><summary><span><h2>On hold (<?= count($held) ?>)</h2><span class="muted small">Paused by a manager. No need to work on these until they're taken off hold.</span></span></summary>
+    <div class="queue later-q"><?php foreach ($held as $t) echo $calm($t, false); ?></div></details>
+<?php endif; ?>
 <?php if ($later): ?>
   <details class="card fold with-others"><summary><span><h2>With someone else right now</h2><span class="muted small">Your jobs that are waiting on a review or the client. Nothing for you to do yet.</span></span></summary>
     <div class="queue later-q"><?php foreach ($later as $t) echo $calm($t, false); ?></div></details>

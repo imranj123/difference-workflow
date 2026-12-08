@@ -179,7 +179,8 @@ function job_card(array $t, string $key, array $u, ?array $note = null, bool $pl
     $short = function (int $s): string { $a = abs($s); $d = intdiv($a, 86400); $h = intdiv($a % 86400, 3600); $m = intdiv($a % 3600, 60); return $d ? $d . ($d === 1 ? ' day' : ' days') : ($h ? $h . 'h' . ($h < 6 && $m ? ' ' . $m . 'm' : '') : max(1, $m) . 'm'); };
     $when = $left === null ? '' : ($left < 0 ? $short($left) . ' late' : $short($left) . ' left');
     $label = stage_label($t['stage'], (int)$t['is_print'] === 1, job_kind($t));
-    if ($urgent) { $st = 'Urgent' . ($when ? ' · ' . $when : ''); $tone = 'bad'; }
+    if ((int)($t['on_hold'] ?? 0) && $live) { $st = 'On hold' . ($t['hold_note'] ? ' · ' . $t['hold_note'] : ''); $tone = 'hold'; $urgent = false; $mine = false; }
+    elseif ($urgent) { $st = 'Urgent' . ($when ? ' · ' . $when : ''); $tone = 'bad'; }
     elseif ($onMine) { $st = $when !== '' ? $when : 'No due date'; $tone = $left === null ? 'calm' : ($left < 0 ? 'bad' : ($left < 86400 ? 'hot' : 'calm')); }
     elseif ($mine) { $st = 'Your turn' . ($when ? ' · ' . $when : ''); $tone = $left !== null && $left < 0 ? 'bad' : 'hot'; }
     elseif ($left !== null && $left < 0) { $st = $label . ' · ' . $when; $tone = 'bad'; }
