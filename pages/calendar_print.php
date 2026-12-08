@@ -91,6 +91,9 @@ $split = function (string $txt, int $max): array {
     return $parts;
 };
 foreach ($pages as $it): $files = array_values(array_filter(cal_files((int)$it['id']), $img)); $slides = $it['kind'] === 'carousel' ? array_values(array_filter($it['slides_list'], fn($s) => trim((string)$s) !== '')) : [];
+  // Idea text that only repeats the slide copy (often the last slide, from an import) is left out: the slide pages show it in order.
+  $norm = fn($x) => preg_replace('/\s+/u', ' ', mb_strtolower(trim(preg_replace('/(…|\.\.\.)\s*$/u', '', (string)$x))));
+  if ($slides && $norm($it['concept']) !== '' && str_contains($norm(implode("\n", $slides)), $norm($it['concept']))) $it['concept'] = '';
   $cParts = $split((string)$it['concept'], $files ? 700 : 1500); $it['concept'] = array_shift($cParts); ?>
 <section class="slide page"><span class="tag"><?= h($it['heading']) ?></span>
   <p class="meta"><?= h(date('l j F', strtotime($it['item_date']))) ?> · <?= h(CAL_KINDS[$it['kind']][1]) ?><?= $it['platforms'] ? ' · ' . h($it['platforms']) : '' ?></p>
