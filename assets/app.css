@@ -2061,3 +2061,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0
 .sum-strip .stat.hot>span,.sum-strip .stat.bad>span{color:var(--ink)}
 .sum-strip .stat.s-wait b{color:#2F6B45}
 @media (max-width:640px){.sum-strip .stat{padding:12px 14px;grid-template-columns:36px 1fr;column-gap:10px}.st-ic{width:36px;height:36px}.st-ic svg{width:18px;height:18px}.sum-strip .stat b{font-size:24px}.sum-strip .stat>span{font-size:13.5px}}
+.idea-new{padding:22px 24px;display:flex;flex-direction:column;gap:14px;position:sticky;top:20px}
+.idea-new h2{font-size:19px;margin:0}
+.idea-new .field{margin:0}
+.people-pick{margin:0;padding:6px 6px;gap:2px;max-height:280px}
+.people-pick legend{font-weight:600;font-size:14px;padding:0 6px}
+.people-pick .check{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;margin:0}
+.people-pick .check:hover{background:var(--pri-soft)}
+.people-pick .check input{width:18px;height:18px;accent-color:var(--pri);margin:0;flex:none}
+.people-pick .check .muted{margin-left:auto;font-size:12.5px}
+.idea-new .actions .btn{width:100%}
+.idea-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:#fff;border:1.5px dashed var(--line2);border-radius:18px;padding:48px 24px;color:var(--pri)}
+.idea-empty b{color:var(--ink);font-size:17px}.idea-empty .muted{max-width:380px}

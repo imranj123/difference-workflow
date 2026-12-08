@@ -168,7 +168,7 @@ page_start('Ideation', 'ideas'); ?>
   <p class="muted">Internal mood boards for a client brief. Invite people, collect notes, links and pictures, shortlist the best and send the client a PDF.</p></div></header>
 <div class="ideas-layout">
   <div class="idea-boards">
-    <?php if (!$boards): ?><p class="muted">No boards yet.</p><?php endif; ?>
+    <?php if (!$boards): ?><div class="idea-empty"><?= icon('bulb', 28) ?><b>No ideation boards yet</b><span class="muted">Start one on the right: write the brief, pick who should send ideas, and they get a notification.</span></div><?php endif; ?>
     <?php foreach ($boards as $x): ?>
       <a class="idea-board-card<?= $x['status'] === 'closed' ? ' closed' : '' ?>" href="<?= h(url('ideas', ['id' => $x['id']])) ?>">
         <span class="small muted"><?= h($x['brand_name'] ?: 'Internal') ?> · <?= $x['status'] === 'closed' ? 'Closed' : ($x['due_date'] ? 'Ideas by ' . h(date('D j M', strtotime($x['due_date']))) : 'Open') ?></span>
@@ -178,7 +178,7 @@ page_start('Ideation', 'ideas'); ?>
     <?php endforeach; ?>
   </div>
   <?php if ($canCreate): ?>
-  <form method="post" class="card form pc idea-new" id="new"><?= csrf_field() ?><input type="hidden" name="do" value="create">
+  <form method="post" class="card form idea-new" id="new"><?= csrf_field() ?><input type="hidden" name="do" value="create">
     <h2>New ideation</h2>
     <div class="field"><label for="ib_t">Title</label><input id="ib_t" name="title" required maxlength="200" placeholder="e.g. Swarnam Gold Loan – New Year ideas"></div>
     <div class="field"><label for="ib_b">Client (optional)</label><select id="ib_b" name="brand_id"><option value="">Not for one client</option><?php foreach ($brands as $br): ?><option value="<?= (int)$br['id'] ?>"><?= h($br['name']) ?></option><?php endforeach; ?></select></div>
