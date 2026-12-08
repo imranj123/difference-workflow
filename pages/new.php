@@ -84,6 +84,7 @@ page_start('New request', 'board');
       <label><input type="radio" name="job_type" value="design" <?= $jt === 'design' ? 'checked' : '' ?>><span>Design<small>Static posts, carousels, stories, print</small></span></label>
       <label><input type="radio" name="job_type" value="reel" <?= $jt === 'reel' ? 'checked' : '' ?>><span>Reel<small>Video for the feed or for stories</small></span></label>
       <label><input type="radio" name="job_type" value="blog" <?= $jt === 'blog' ? 'checked' : '' ?>><span>Blog<small>Article for a website, written in the app</small></span></label>
+      <a class="type-link" href="<?= h(url('ideas') . '#new') ?>"><span>Ideation<small>Internal mood board: collect ideas from the team</small></span></a>
     </div>
     <?php $uf = post('use_for') === 'print' ? 'print' : 'social'; ?>
     <div class="use-pick" id="usePick" role="radiogroup" aria-label="What the design is for">

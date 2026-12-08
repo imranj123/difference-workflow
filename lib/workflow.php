@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 44) return;
+    if ($v >= 45) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -439,6 +439,9 @@ function migrate(): void {
     // v44: put a job on hold
     if (!$has('tasks', 'on_hold')) db()->exec('ALTER TABLE tasks ADD COLUMN on_hold TINYINT(1) NOT NULL DEFAULT 0, ADD COLUMN hold_note VARCHAR(255) NULL, ADD COLUMN hold_by VARCHAR(120) NULL, ADD COLUMN hold_at DATETIME NULL');
     set_setting('schema_version', '44');
+    // v45: ideation mood boards
+    ideas_migrate();
+    set_setting('schema_version', '45');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.

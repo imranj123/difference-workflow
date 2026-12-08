@@ -1,0 +1,194 @@
+<?php
+declare(strict_types=1);
+// Ideation boards: list + new board, the interactive mood board, the shortlist write-up and the client PDF.
+$u = require_login();
+if ($u['role'] === 'client') redirect(url('board'));
+$id = (int)get('id');
+$b = $id ? idea_board($id) : null;
+if ($id && (!$b || !idea_can_see($b, $u))) { flash('That ideation board was not found, or you are not on it.', 'err'); redirect(url('ideas')); }
+$lead = $b ? idea_lead($b, $u) : false;
+$canCreate = in_array($u['role'], ['admin', 'manager'], true);
+
+if (is_post()) {
+    check_csrf();
+    $do = post('do');
+    try {
+        if ($do === 'create' && $canCreate) {
+            $title = mb_substr(post('title'), 0, 200);
+            if ($title === '') throw new RuntimeException('Give the ideation a title.');
+            $people = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['people'] ?? [])))));
+            if (!$people) throw new RuntimeException('Pick at least one person to send ideas.');
+            q('INSERT INTO idea_boards (brand_id, title, brief, due_date, created_by) VALUES (?, ?, ?, ?, ?)', [(int)post('brand_id') ?: null, $title, mb_substr(post('brief'), 0, 20000) ?: null, preg_match('/^\d{4}-\d{2}-\d{2}$/', post('due_date')) ? post('due_date') : null, $u['id']]);
+            $nid = (int)db()->lastInsertId();
+            foreach ($people as $pid) {
+                if ($pid === (int)$u['id']) continue;
+                q('INSERT IGNORE INTO idea_people (board_id, user_id) VALUES (?, ?)', [$nid, $pid]);
+                alert_user(user_get($pid), 'Ideas wanted: "' . short($title) . '"' . (post('due_date') ? ' (by ' . date('D j M', strtotime(post('due_date'))) . ')' : '') . '. Add your notes, links or pictures to the board. ' . url('ideas', ['id' => $nid]));
+            }
+            flash('Board ready. Everyone you picked has been told.');
+            redirect(url('ideas', ['id' => $nid]));
+        }
+        if ($b && $lead) {
+            if ($do === 'invite') {
+                foreach (array_map('intval', (array)($_POST['people'] ?? [])) as $pid) {
+                    if (!$pid || val('SELECT 1 FROM idea_people WHERE board_id = ? AND user_id = ?', [$b['id'], $pid])) continue;
+                    q('INSERT INTO idea_people (board_id, user_id) VALUES (?, ?)', [$b['id'], $pid]);
+                    alert_user(user_get($pid), 'Ideas wanted: "' . short($b['title']) . '". ' . url('ideas', ['id' => $b['id']]));
+                }
+                flash('Invited.');
+            } elseif ($do === 'close') { q("UPDATE idea_boards SET status = 'closed' WHERE id = ?", [$b['id']]); flash('Board closed. Nobody can add ideas now.'); }
+            elseif ($do === 'reopen') { q("UPDATE idea_boards SET status = 'open' WHERE id = ?", [$b['id']]); flash('Board open again.'); }
+            elseif ($do === 'write_up') { @set_time_limit(240); session_pause(); idea_write_up($b, $u); flash(ai_name() . ' wrote up the shortlist. Check it, change anything, then download the PDF.'); redirect(url('ideas', ['id' => $b['id'], 'tab' => 'short'])); }
+            elseif ($do === 'save_write_up') {
+                $w = json_decode((string)$b['write_up'], true) ?: [];
+                $w['deck_title'] = mb_substr(post('deck_title'), 0, 200); $w['intro'] = mb_substr(post('intro'), 0, 3000);
+                foreach ((array)($w['concepts'] ?? []) as $k => $c) {
+                    $in = (array)($_POST['c'][$k] ?? []);
+                    if (!empty($in['remove'])) { unset($w['concepts'][$k]); continue; }
+                    foreach (['title', 'big_idea', 'description', 'why_it_works', 'sample_caption'] as $f) if (isset($in[$f])) $w['concepts'][$k][$f] = mb_substr(trim((string)$in[$f]), 0, 4000);
+                    if (isset($in['execution'])) $w['concepts'][$k]['execution'] = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)$in['execution']))));
+                }
+                $w['concepts'] = array_values((array)($w['concepts'] ?? []));
+                q('UPDATE idea_boards SET write_up = ? WHERE id = ?', [json_encode($w, JSON_UNESCAPED_UNICODE), $b['id']]);
+                flash('Saved.'); redirect(url('ideas', ['id' => $b['id'], 'tab' => 'short']));
+            } elseif ($do === 'delete_board') {
+                foreach (rows('SELECT file FROM ideas WHERE board_id = ? AND file IS NOT NULL', [$b['id']]) as $f) @unlink(idea_dir((int)$b['id']) . '/' . basename((string)$f['file']));
+                q('DELETE l FROM idea_likes l JOIN ideas i ON i.id = l.idea_id WHERE i.board_id = ?', [$b['id']]);
+                q('DELETE FROM ideas WHERE board_id = ?', [$b['id']]); q('DELETE FROM idea_people WHERE board_id = ?', [$b['id']]); q('DELETE FROM idea_boards WHERE id = ?', [$b['id']]);
+                flash('Board deleted.'); redirect(url('ideas'));
+            }
+            redirect(url('ideas', ['id' => $b['id'], 'tab' => get('tab')]));
+        }
+    } catch (RuntimeException $e) { flash($e->getMessage(), 'err'); redirect($b ? url('ideas', ['id' => $b['id'], 'tab' => get('tab')]) : url('ideas', ['new' => 1])); }
+}
+
+if ($b && get('print') && $lead) { require __DIR__ . '/ideas_print.php'; }
+
+$team = rows("SELECT id, name, role FROM users WHERE role IN ('designer','manager','admin') AND active = 1 ORDER BY FIELD(role, 'designer', 'manager', 'admin'), name");
+
+// ---------- One board ----------
+if ($b) {
+    $tab = get('tab') === 'short' ? 'short' : 'board';
+    $people = rows('SELECT us.id, us.name FROM idea_people p JOIN users us ON us.id = p.user_id WHERE p.board_id = ? ORDER BY us.name', [$b['id']]);
+    $nShort = (int)val('SELECT COUNT(*) FROM ideas WHERE board_id = ? AND shortlisted = 1', [$b['id']]);
+    page_start($b['title'], 'ideas'); ?>
+<header class="top page-head"><div class="grow">
+  <p class="crumbs"><a href="<?= h(url('ideas')) ?>"><?= icon('back', 14) ?> Ideation</a><?= $b['brand_name'] ? ' / ' . h($b['brand_name']) : '' ?></p>
+  <h1><?= h($b['title']) ?></h1>
+  <p class="muted">By <?= h($b['creator_name']) ?><?= $b['due_date'] ? ' · ideas by ' . h(date('l j M', strtotime($b['due_date']))) : '' ?> · <?= $b['status'] === 'closed' ? 'Closed' : 'Open for ideas' ?> · <?= count($people) ?> invited</p>
+</div>
+<?php if ($lead): ?><div class="head-acts">
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="<?= $b['status'] === 'closed' ? 'reopen' : 'close' ?>"><button class="btn sm"><?= $b['status'] === 'closed' ? 'Open again' : 'Close board' ?></button></form>
+</div><?php endif; ?></header>
+
+<nav class="chips seg idea-tabs" aria-label="Board views">
+  <a href="<?= h(url('ideas', ['id' => $b['id']])) ?>" class="<?= $tab === 'board' ? 'on' : '' ?>">Mood board</a>
+  <?php if ($lead): ?><a href="<?= h(url('ideas', ['id' => $b['id'], 'tab' => 'short'])) ?>" class="<?= $tab === 'short' ? 'on' : '' ?>">Shortlist &amp; client PDF <span class="pill-n"><?= $nShort ?></span></a><?php endif; ?>
+</nav>
+
+<?php if ($tab === 'board'): ?>
+<details class="card fold brief-fold" <?= !val('SELECT 1 FROM ideas WHERE board_id = ? AND user_id = ?', [$b['id'], $u['id']]) ? 'open' : '' ?>><summary><span><h2>The brief</h2><span class="muted small">What the client asked for</span></span></summary>
+  <div class="brief-text"><?= $b['brief'] ? nl2br(h((string)$b['brief'])) : '<span class="muted">No brief written.</span>' ?></div>
+  <p class="muted small">On this board: <?= h(implode(', ', array_column($people, 'name')) ?: 'nobody yet') ?></p>
+  <?php if ($lead): $left = array_filter($team, fn($p) => !in_array($p['id'], array_column($people, 'id')) && (int)$p['id'] !== (int)$u['id']); if ($left): ?>
+    <form method="post" class="invite-more"><?= csrf_field() ?><input type="hidden" name="do" value="invite">
+      <select name="people[]" aria-label="Invite someone else"><option value="">Invite someone else…</option><?php foreach ($left as $p): ?><option value="<?= (int)$p['id'] ?>"><?= h($p['name']) ?></option><?php endforeach; ?></select>
+      <button class="btn sm">Invite</button></form>
+  <?php endif; endif; ?>
+</details>
+
+<div class="mb-wrap" id="moodboard" data-board="<?= (int)$b['id'] ?>" data-lead="<?= $lead ? 1 : 0 ?>" data-closed="<?= $b['status'] === 'closed' ? 1 : 0 ?>">
+  <div class="mb-tools" role="toolbar" aria-label="Add to the board">
+    <?php if ($b['status'] === 'open'): ?>
+    <button type="button" class="btn sm" data-add="note"><?= icon('note', 16) ?>Note</button>
+    <button type="button" class="btn sm" data-add="link"><?= icon('link', 16) ?>Link</button>
+    <label class="btn sm"><?= icon('image', 16) ?>Picture<input type="file" accept="image/*" multiple hidden data-add-pic></label>
+    <span class="muted small mb-hint">Or drop or paste pictures anywhere on the board. Drag cards to arrange them.</span>
+    <?php else: ?><span class="muted small">This board is closed.</span><?php endif; ?>
+    <span class="grow"></span>
+    <label class="small mb-filter"><input type="checkbox" data-only-short> Only shortlisted</label>
+  </div>
+  <div class="mb-scroll"><div class="mb-canvas" aria-live="polite"><p class="mb-empty muted">No ideas yet. Add the first one.</p></div></div>
+</div>
+<dialog class="mb-dialog" id="mbDialog"><form method="dialog" class="form">
+  <h2 data-dlg-title>New note</h2>
+  <div class="field" data-f="url"><label for="mbUrl">Link</label><input id="mbUrl" name="url" placeholder="Instagram, TikTok, YouTube, Pinterest…"></div>
+  <div class="field"><label for="mbTitle">Title</label><input id="mbTitle" name="title" maxlength="200" placeholder="Short name for the idea"></div>
+  <div class="field"><label for="mbBody">Your idea</label><textarea id="mbBody" name="body" rows="5" placeholder="What's the idea? Why would it work?"></textarea></div>
+  <div class="field" data-f="color"><span class="lbl">Colour</span><div class="mb-colors"><?php foreach (IDEA_COLORS as $k => $hex): ?><label><input type="radio" name="color" value="<?= $k ?>" <?= $k === 'yellow' ? 'checked' : '' ?>><span style="background:<?= $hex ?>" title="<?= ucfirst($k) ?>"></span></label><?php endforeach; ?></div></div>
+  <div class="actions"><button class="btn pri" value="ok">Pin to board</button><button class="btn" value="cancel" formnovalidate>Cancel</button></div>
+</form></dialog>
+<script src="<?= h(rtrim((string)cfg('app_url'), '/')) ?>/assets/ideas.js?v=<?= @filemtime(APP_ROOT . '/assets/ideas.js') ?>" defer></script>
+
+<?php else: // shortlist + write-up
+    $short = idea_items($b, $u, true);
+    $w = $b['write_up'] ? json_decode((string)$b['write_up'], true) : null; ?>
+<section class="card pc"><div class="pc-head"><h2>Shortlisted ideas (<?= count($short) ?>)</h2><p class="muted small">Star ideas on the mood board to add them here.</p></div>
+  <?php if (!$short): ?><p class="muted">Nothing shortlisted yet. Go to the mood board and press the star on the ideas you like.</p>
+  <?php else: ?><div class="short-grid"><?php foreach ($short as $i): $j = idea_json($i, $u, $b); ?>
+    <div class="short-card" style="--c:<?= h($j['color']) ?>"><?php if ($j['thumb']): ?><img src="<?= h($j['thumb']) ?>" alt="" loading="lazy" onerror="this.remove()"><?php endif; ?>
+      <b><?= h($j['title'] ?: ($j['kind'] === 'link' ? $j['host'] : 'Idea')) ?></b><?php if ($j['body']): ?><span><?= h(mb_strimwidth($j['body'], 0, 160, '…')) ?></span><?php endif; ?>
+      <?php if ($j['url']): ?><a href="<?= h($j['url']) ?>" target="_blank" rel="noopener"><?= h($j['host']) ?></a><?php endif; ?><small>by <?= h($j['by']) ?></small></div>
+  <?php endforeach; ?></div>
+  <form method="post" class="actions" data-busy="<?= h(ai_name()) ?> is writing it up… about a minute"><?= csrf_field() ?><input type="hidden" name="do" value="write_up">
+    <button class="btn pri"><?= icon('spark', 16) ?><?= $w ? 'Write it up again' : 'Write it up for the client with ' . h(ai_name()) ?></button>
+    <?php if (!ai_configured()): ?><span class="muted small">Add the ChatGPT key to config.php first.</span><?php endif; ?></form>
+  <?php endif; ?>
+</section>
+<?php if ($w): ?>
+<form method="post" class="card pc writeup"><?= csrf_field() ?><input type="hidden" name="do" value="save_write_up">
+  <div class="pc-head"><h2>Client write-up</h2><p class="muted small">Written by <?= h(ai_name()) ?> <?= h(ago($b['write_up_at'])) ?>. Change anything, save, then download the PDF.</p></div>
+  <div class="field"><label>Deck title</label><input name="deck_title" value="<?= h((string)($w['deck_title'] ?? '')) ?>"></div>
+  <div class="field"><label>Intro</label><textarea name="intro" rows="3"><?= h((string)($w['intro'] ?? '')) ?></textarea></div>
+  <?php foreach ((array)($w['concepts'] ?? []) as $k => $c): ?>
+    <fieldset class="concept-edit"><legend>Concept <?= $k + 1 ?></legend>
+      <div class="field"><label>Title</label><input name="c[<?= $k ?>][title]" value="<?= h((string)$c['title']) ?>"></div>
+      <div class="field"><label>Big idea</label><textarea name="c[<?= $k ?>][big_idea]" rows="2"><?= h((string)$c['big_idea']) ?></textarea></div>
+      <div class="field"><label>Description</label><textarea name="c[<?= $k ?>][description]" rows="4"><?= h((string)$c['description']) ?></textarea></div>
+      <div class="field"><label>How we'd do it (one per line)</label><textarea name="c[<?= $k ?>][execution]" rows="3"><?= h(implode("\n", (array)$c['execution'])) ?></textarea></div>
+      <div class="field"><label>Sample caption</label><textarea name="c[<?= $k ?>][sample_caption]" rows="2"><?= h((string)($c['sample_caption'] ?? '')) ?></textarea></div>
+      <div class="field"><label>Why it works</label><textarea name="c[<?= $k ?>][why_it_works]" rows="2"><?= h((string)$c['why_it_works']) ?></textarea></div>
+      <label class="check small"><input type="checkbox" name="c[<?= $k ?>][remove]" value="1"> Leave this concept out</label>
+    </fieldset>
+  <?php endforeach; ?>
+  <div class="actions sticky-actions"><button class="btn">Save changes</button><a class="btn pri" href="<?= h(url('ideas', ['id' => $b['id'], 'print' => 1])) ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?>Download PDF for the client</a></div>
+</form>
+<?php endif; ?>
+<?php if ($lead): ?><details class="card fold danger-fold"><summary><span><h2>Delete this board</h2></span></summary>
+  <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="delete_board"><button class="btn danger" data-confirm="Delete this board and every idea on it?">Delete board</button></form></details><?php endif; ?>
+<?php endif;
+    page_end(); return;
+}
+
+// ---------- List + new board ----------
+$boards = idea_boards_for($u);
+$brands = rows('SELECT id, name FROM brands WHERE active = 1 ORDER BY is_internal, name');
+page_start('Ideation', 'ideas'); ?>
+<header class="top page-head"><div class="grow"><h1>Ideation</h1>
+  <p class="muted">Internal mood boards for a client brief. Invite people, collect notes, links and pictures, shortlist the best and send the client a PDF.</p></div></header>
+<div class="ideas-layout">
+  <div class="idea-boards">
+    <?php if (!$boards): ?><p class="muted">No boards yet.</p><?php endif; ?>
+    <?php foreach ($boards as $x): ?>
+      <a class="idea-board-card<?= $x['status'] === 'closed' ? ' closed' : '' ?>" href="<?= h(url('ideas', ['id' => $x['id']])) ?>">
+        <span class="small muted"><?= h($x['brand_name'] ?: 'Internal') ?> · <?= $x['status'] === 'closed' ? 'Closed' : ($x['due_date'] ? 'Ideas by ' . h(date('D j M', strtotime($x['due_date']))) : 'Open') ?></span>
+        <b><?= h($x['title']) ?></b>
+        <span class="small"><?= (int)$x['n_ideas'] ?> idea<?= (int)$x['n_ideas'] === 1 ? '' : 's' ?><?= ((int)$x['created_by'] !== (int)$u['id'] && !(int)$x['my_ideas'] && $x['status'] === 'open') ? ' · <span class="want">yours wanted</span>' : '' ?></span>
+      </a>
+    <?php endforeach; ?>
+  </div>
+  <?php if ($canCreate): ?>
+  <form method="post" class="card form pc idea-new" id="new"><?= csrf_field() ?><input type="hidden" name="do" value="create">
+    <h2>New ideation</h2>
+    <div class="field"><label for="ib_t">Title</label><input id="ib_t" name="title" required maxlength="200" placeholder="e.g. Swarnam Gold Loan – New Year ideas"></div>
+    <div class="field"><label for="ib_b">Client (optional)</label><select id="ib_b" name="brand_id"><option value="">Not for one client</option><?php foreach ($brands as $br): ?><option value="<?= (int)$br['id'] ?>"><?= h($br['name']) ?></option><?php endforeach; ?></select></div>
+    <div class="field"><label for="ib_brief">The brief</label><textarea id="ib_brief" name="brief" rows="6" placeholder="Paste what the client asked for, the goal, the audience, any must-haves."></textarea></div>
+    <div class="field"><label for="ib_d">Ideas by (optional)</label><input id="ib_d" type="date" name="due_date"></div>
+    <fieldset class="field people-pick"><legend>Who should send ideas?</legend>
+      <?php foreach ($team as $p): if ((int)$p['id'] === (int)$u['id']) continue; ?><label class="check"><input type="checkbox" name="people[]" value="<?= (int)$p['id'] ?>"> <?= h($p['name']) ?> <span class="muted small"><?= h($p['role'] === 'designer' ? 'designer / editor' : $p['role']) ?></span></label><?php endforeach; ?>
+    </fieldset>
+    <div class="actions"><button class="btn pri">Create board and tell them</button></div>
+  </form>
+  <?php endif; ?>
+</div>
+<?php page_end();

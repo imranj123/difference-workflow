@@ -7,7 +7,7 @@ if (!val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DA
 
 migrate();
 $page = preg_replace('/[^a-z_]/', '', get('p', ''));
-$pages = ['login', 'logout', 'board', 'mine', 'task', 'new', 'chat', 'alerts', 'settings', 'approvals', 'archive', 'device', 'finals', 'announce', 'analytics', 'calendars', 'calendar', 'team', 'events', 'onboard', 'campaigns', 'campaign', 'files'];
+$pages = ['login', 'logout', 'board', 'mine', 'task', 'new', 'chat', 'alerts', 'settings', 'approvals', 'archive', 'device', 'finals', 'announce', 'analytics', 'calendars', 'calendar', 'team', 'events', 'onboard', 'campaigns', 'campaign', 'files', 'ideas'];
 if ($page === '') {
     $u = me();
     $page = !$u ? 'login' : ($u['role'] === 'client' ? 'approvals' : ($u['role'] === 'designer' ? 'mine' : 'board'));

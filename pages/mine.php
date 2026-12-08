@@ -75,6 +75,9 @@ $calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $wha
   <h1><?= $mine ? 'Your week' : 'You\'re all caught up' ?></h1></div><div class="top-switches"><?= type_switch('mine') ?></div></header>
 
 <?php $apN = array_sum(array_map(fn($g) => count($g[1]), $apGroups)); ?>
+<?php $want = ideas_wanted($u); if ($want): ?>
+<div class="ideas-want"><?= icon('bulb', 18) ?><span><b>Ideas wanted:</b> <?php foreach ($want as $k => $x): ?><?= $k ? ', ' : '' ?><a href="<?= h(url('ideas', ['id' => $x['id']])) ?>"><?= h($x['title']) ?></a><?= $x['due_date'] ? ' <span class="muted">(by ' . h(date('D j M', strtotime($x['due_date']))) . ')</span>' : '' ?><?php endforeach; ?></span></div>
+<?php endif; ?>
 <div class="week-lanes<?= $apN ? ' has-ap' : '' ?>">
   <?php if ($apN): ?>
   <section class="lane lane-ap" aria-labelledby="l-ap">

@@ -221,6 +221,63 @@ try {
             q('UPDATE notices SET seen_at = NOW() WHERE user_id = ? AND seen_at IS NULL' . (($_POST['id'] ?? '') === 'all' ? '' : ' AND id = ' . (int)($_POST['id'] ?? 0)), [$u['id']]);
             out(['ok' => true]);
         }
+        case 'idea_list':
+        case 'idea_add':
+        case 'idea_move':
+        case 'idea_like':
+        case 'idea_short':
+        case 'idea_edit':
+        case 'idea_delete': {
+            $b = idea_board((int)($_POST['board_id'] ?? 0));
+            if (!$b || !idea_can_see($b, $u)) out(['error' => 'Board not found.'], 404);
+            $lead = idea_lead($b, $u);
+            $i = isset($_POST['id']) ? row('SELECT * FROM ideas WHERE id = ? AND board_id = ?', [(int)$_POST['id'], $b['id']]) : null;
+            if ($a !== 'idea_list' && $a !== 'idea_add' && !$i) out(['error' => 'That idea was removed.'], 404);
+            $closed = $b['status'] === 'closed';
+            if ($a === 'idea_add') {
+                if ($closed) out(['error' => 'This board is closed.'], 409);
+                $kind = in_array($_POST['kind'] ?? '', ['note', 'link', 'image'], true) ? (string)$_POST['kind'] : 'note';
+                $title = mb_substr(trim((string)($_POST['title'] ?? '')), 0, 200);
+                $body = mb_substr(trim((string)($_POST['body'] ?? '')), 0, 4000);
+                $url = trim((string)($_POST['url'] ?? ''));
+                if ($url !== '' && !preg_match('#^https?://#i', $url)) $url = 'https://' . $url;
+                if ($url !== '' && !filter_var($url, FILTER_VALIDATE_URL)) out(['error' => 'That link doesn\'t look right.'], 422);
+                $file = null;
+                if ($kind === 'image') {
+                    $f = $_FILES['file'] ?? null;
+                    if (!$f || $f['error'] !== UPLOAD_ERR_OK) out(['error' => 'The picture did not upload. Try a smaller one.'], 422);
+                    $info = @getimagesize($f['tmp_name']);
+                    if (!$info || !in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true)) out(['error' => 'Use a JPG, PNG, WEBP or GIF picture.'], 422);
+                    $file = bin2hex(random_bytes(10)) . image_type_to_extension($info[2]);
+                    if (!move_uploaded_file($f['tmp_name'], idea_dir((int)$b['id']) . '/' . $file)) out(['error' => 'Could not save the picture.'], 500);
+                } elseif ($kind === 'link' && $url === '') out(['error' => 'Paste a link.'], 422);
+                elseif ($kind === 'note' && $title === '' && $body === '') out(['error' => 'Write your idea first.'], 422);
+                $x = max(0, min(3600, (int)($_POST['x'] ?? 40))); $y = max(0, min(3000, (int)($_POST['y'] ?? 40)));
+                $color = array_key_exists((string)($_POST['color'] ?? ''), IDEA_COLORS) ? (string)$_POST['color'] : ($kind === 'note' ? 'yellow' : 'white');
+                q('INSERT INTO ideas (board_id, user_id, kind, title, body, url, file, color, x, y) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', [$b['id'], $u['id'], $kind, $title ?: null, $body ?: null, $url ?: null, $file, $color, $x, $y]);
+                if ((int)$b['created_by'] !== (int)$u['id'] && !val('SELECT 1 FROM ideas WHERE board_id = ? AND user_id = ? AND id < ?', [$b['id'], $u['id'], (int)db()->lastInsertId()]))
+                    alert_user(user_get((int)$b['created_by']), $u['name'] . ' added ideas to "' . short($b['title']) . '". ' . url('ideas', ['id' => $b['id']]));
+            } elseif ($a === 'idea_move') {
+                if ($i['user_id'] != $u['id'] && !$lead && $closed) out(['error' => 'This board is closed.'], 409);
+                q('UPDATE ideas SET x = ?, y = ? WHERE id = ?', [max(0, min(3600, (int)$_POST['x'])), max(0, min(3000, (int)$_POST['y'])), $i['id']]);
+            } elseif ($a === 'idea_like') {
+                if (val('SELECT 1 FROM idea_likes WHERE idea_id = ? AND user_id = ?', [$i['id'], $u['id']])) q('DELETE FROM idea_likes WHERE idea_id = ? AND user_id = ?', [$i['id'], $u['id']]);
+                else q('INSERT INTO idea_likes (idea_id, user_id) VALUES (?, ?)', [$i['id'], $u['id']]);
+            } elseif ($a === 'idea_short') {
+                if (!$lead) out(['error' => 'Only the person running this board can shortlist.'], 403);
+                q('UPDATE ideas SET shortlisted = 1 - shortlisted, sort = ? WHERE id = ?', [(int)val('SELECT COALESCE(MAX(sort), 0) + 1 FROM ideas WHERE board_id = ?', [$b['id']]), $i['id']]);
+            } elseif ($a === 'idea_edit') {
+                if ((int)$i['user_id'] !== (int)$u['id'] && !$lead) out(['error' => 'You can only change your own ideas.'], 403);
+                $color = array_key_exists((string)($_POST['color'] ?? ''), IDEA_COLORS) ? (string)$_POST['color'] : $i['color'];
+                q('UPDATE ideas SET title = ?, body = ?, color = ? WHERE id = ?', [mb_substr(trim((string)($_POST['title'] ?? $i['title'])), 0, 200) ?: null, mb_substr(trim((string)($_POST['body'] ?? $i['body'])), 0, 4000) ?: null, $color, $i['id']]);
+            } elseif ($a === 'idea_delete') {
+                if ((int)$i['user_id'] !== (int)$u['id'] && !$lead) out(['error' => 'You can only remove your own ideas.'], 403);
+                q('DELETE FROM idea_likes WHERE idea_id = ?', [$i['id']]); q('DELETE FROM ideas WHERE id = ?', [$i['id']]);
+                if ($i['file']) @unlink(idea_dir((int)$b['id']) . '/' . basename((string)$i['file']));
+            }
+            out(['ok' => true, 'items' => array_map(fn($x) => idea_json($x, $u, $b), idea_items($b, $u)), 'lead' => $lead, 'closed' => $closed]);
+        }
+
         case 'ping': {
             // Sent every 30 s while the tab is visible and the person has used it in the last 5 minutes.
             if (($_POST['active'] ?? '') === '1') touch_presence($u);

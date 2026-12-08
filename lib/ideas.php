@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+// Ideation: an internal mood board for a client brief. Invited people pin notes, links and pictures;
+// the lead shortlists, ChatGPT writes the shortlist up as concepts, and that becomes a PDF for the client.
+
+const IDEA_COLORS = ['yellow' => '#FEF3C7', 'pink' => '#FCE7F3', 'blue' => '#DBEAFE', 'green' => '#DCFCE7', 'purple' => '#EDE9FE', 'white' => '#FFFFFF'];
+
+function ideas_migrate(): void {
+    db()->exec("CREATE TABLE IF NOT EXISTS idea_boards (
+        id INT AUTO_INCREMENT PRIMARY KEY, brand_id INT NULL, title VARCHAR(200) NOT NULL, brief TEXT NULL, due_date DATE NULL,
+        created_by INT NOT NULL, status ENUM('open','closed') NOT NULL DEFAULT 'open', write_up MEDIUMTEXT NULL, write_up_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (status)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    db()->exec("CREATE TABLE IF NOT EXISTS idea_people (board_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (board_id, user_id)) ENGINE=InnoDB");
+    db()->exec("CREATE TABLE IF NOT EXISTS ideas (
+        id INT AUTO_INCREMENT PRIMARY KEY, board_id INT NOT NULL, user_id INT NOT NULL, kind ENUM('note','link','image') NOT NULL,
+        title VARCHAR(200) NULL, body TEXT NULL, url VARCHAR(1000) NULL, file VARCHAR(120) NULL, color VARCHAR(12) NOT NULL DEFAULT 'yellow',
+        x INT NOT NULL DEFAULT 40, y INT NOT NULL DEFAULT 40, shortlisted TINYINT(1) NOT NULL DEFAULT 0, sort INT NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, KEY (board_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    db()->exec("CREATE TABLE IF NOT EXISTS idea_likes (idea_id INT NOT NULL, user_id INT NOT NULL, PRIMARY KEY (idea_id, user_id)) ENGINE=InnoDB");
+}
+
+function idea_board(int $id): ?array {
+    return row('SELECT ib.*, b.name brand_name, b.color brand_color, u.name creator_name FROM idea_boards ib LEFT JOIN brands b ON b.id = ib.brand_id LEFT JOIN users u ON u.id = ib.created_by WHERE ib.id = ?', [$id]);
+}
+// Who runs the board: the account lead and whoever made it. They shortlist and write it up.
+function idea_lead(array $b, array $u): bool { return $u['role'] === 'admin' || (int)$b['created_by'] === (int)$u['id']; }
+function idea_can_see(array $b, array $u): bool {
+    if (idea_lead($b, $u)) return true;
+    return (bool)val('SELECT 1 FROM idea_people WHERE board_id = ? AND user_id = ?', [$b['id'], $u['id']]);
+}
+function idea_boards_for(array $u): array {
+    return rows("SELECT ib.*, b.name brand_name, b.color brand_color, (SELECT COUNT(*) FROM ideas i WHERE i.board_id = ib.id) n_ideas,
+        (SELECT COUNT(*) FROM ideas i WHERE i.board_id = ib.id AND i.user_id = ?) my_ideas
+        FROM idea_boards ib LEFT JOIN brands b ON b.id = ib.brand_id
+        WHERE ? = 'admin' OR ib.created_by = ? OR EXISTS (SELECT 1 FROM idea_people p WHERE p.board_id = ib.id AND p.user_id = ?)
+        ORDER BY ib.status = 'closed', ib.created_at DESC", [$u['id'], $u['role'], $u['id'], $u['id']]);
+}
+// Open boards waiting on this person's ideas (for the menu count and Your week).
+function ideas_wanted(array $u): array {
+    try {
+        return rows("SELECT ib.id, ib.title, ib.due_date FROM idea_boards ib JOIN idea_people p ON p.board_id = ib.id AND p.user_id = ?
+            WHERE ib.status = 'open' AND NOT EXISTS (SELECT 1 FROM ideas i WHERE i.board_id = ib.id AND i.user_id = ?) ORDER BY ib.due_date IS NULL, ib.due_date", [$u['id'], $u['id']]);
+    } catch (Throwable $e) { return []; }
+}
+function idea_dir(int $boardId): string {
+    $d = APP_ROOT . '/storage/ideas/' . $boardId;
+    if (!is_dir($d)) @mkdir($d, 0750, true);
+    return $d;
+}
+function idea_img_url(array $i): string { return rtrim((string)cfg('app_url'), '/') . '/idea_img.php?id=' . (int)$i['id']; }
+function idea_youtube_id(string $url): ?string {
+    return preg_match('~(?:youtube\.com/(?:watch\?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})~', $url, $m) ? $m[1] : null;
+}
+function idea_json(array $i, array $u, array $b): array {
+    $host = $i['url'] ? (string)parse_url((string)$i['url'], PHP_URL_HOST) : '';
+    $yt = $i['url'] ? idea_youtube_id((string)$i['url']) : null;
+    return [
+        'id' => (int)$i['id'], 'kind' => $i['kind'], 'title' => (string)$i['title'], 'body' => (string)$i['body'],
+        'url' => (string)$i['url'], 'host' => preg_replace('/^www\./', '', $host), 'thumb' => $i['file'] ? idea_img_url($i) : ($yt ? "https://img.youtube.com/vi/$yt/hqdefault.jpg" : ''),
+        'color' => IDEA_COLORS[$i['color']] ?? IDEA_COLORS['yellow'], 'colorKey' => $i['color'], 'x' => (int)$i['x'], 'y' => (int)$i['y'],
+        'short' => (bool)$i['shortlisted'], 'likes' => (int)$i['likes'], 'liked' => (bool)$i['liked'],
+        'by' => (string)$i['author'], 'mine' => (int)$i['user_id'] === (int)$u['id'], 'canEdit' => (int)$i['user_id'] === (int)$u['id'] || idea_lead($b, $u),
+        'at' => ago($i['created_at']),
+    ];
+}
+function idea_items(array $b, array $u, bool $shortOnly = false): array {
+    return rows('SELECT i.*, us.name author, (SELECT COUNT(*) FROM idea_likes l WHERE l.idea_id = i.id) likes,
+        (SELECT COUNT(*) FROM idea_likes l WHERE l.idea_id = i.id AND l.user_id = ?) liked
+        FROM ideas i JOIN users us ON us.id = i.user_id WHERE i.board_id = ?' . ($shortOnly ? ' AND i.shortlisted = 1' : '') . ' ORDER BY ' . ($shortOnly ? 'i.sort, i.id' : 'i.id'), [$u['id'], $b['id']]);
+}
+
+// ---- ChatGPT write-up of the shortlist ----
+function idea_write_up(array $b, array $u): array {
+    if (!ai_configured()) throw new RuntimeException('AI is not set up yet. Add the ChatGPT key to config.php (Settings › App connectors).');
+    $short = idea_items($b, $u, true);
+    if (!$short) throw new RuntimeException('Shortlist at least one idea first (the star on each card).');
+    $lines = []; $pics = [];
+    foreach ($short as $n => $i) {
+        $lines[] = '#' . ($n + 1) . ' [id ' . $i['id'] . ', ' . $i['kind'] . ', by ' . $i['author'] . ']'
+            . ($i['title'] ? ' ' . $i['title'] . '.' : '') . ($i['body'] ? ' ' . $i['body'] : '') . ($i['url'] ? ' Link: ' . $i['url'] : '') . ($i['file'] ? ' (picture attached)' : '');
+        if ($i['file'] && count($pics) < 8) { $p = idea_dir((int)$b['id']) . '/' . basename((string)$i['file']); if (is_file($p)) $pics[] = ['id' => (int)$i['id'], 'data' => base64_encode((string)file_get_contents($p))]; }
+    }
+    $system = "You are a creative strategist at " . cfg('agency', 'a digital marketing agency') . " in Sri Lanka. The team ran an internal ideation for a client brief and shortlisted the ideas below. "
+        . "Turn them into a short, polished set of creative concepts to present to the client. Merge ideas that belong together; keep the team's thinking, don't invent facts, prices or promises. "
+        . "Plain, confident English a client can read in a minute per concept. Each concept lists which idea ids it came from (use them so the deck can show their pictures).";
+    $concept = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+        'title' => ['type' => 'string'], 'big_idea' => ['type' => 'string'], 'description' => ['type' => 'string'],
+        'execution' => ['type' => 'array', 'items' => ['type' => 'string']], 'sample_caption' => ['type' => ['string', 'null']],
+        'why_it_works' => ['type' => 'string'], 'idea_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+    ]];
+    $concept['required'] = array_keys($concept['properties']);
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['deck_title', 'intro', 'concepts'], 'properties' => [
+        'deck_title' => ['type' => 'string'], 'intro' => ['type' => 'string'], 'concepts' => ['type' => 'array', 'items' => $concept],
+    ]];
+    $userText = "Client: " . ($b['brand_name'] ?: 'not set') . "\nProject: {$b['title']}\nBrief:\n\"\"\"\n" . trim((string)$b['brief']) . "\n\"\"\"\n\nShortlisted ideas:\n" . implode("\n", $lines);
+    if (ai_provider() === 'openai') {
+        $content = [['type' => 'input_text', 'text' => $userText]];
+        foreach ($pics as $p) { $content[] = ['type' => 'input_text', 'text' => 'Picture for idea id ' . $p['id'] . ':']; $content[] = ['type' => 'input_image', 'image_url' => 'data:image/jpeg;base64,' . $p['data']]; }
+        $r = http_call('POST', rtrim((string)cfg('openai_base', 'https://api.openai.com'), '/') . '/v1/responses', ['Authorization: Bearer ' . cfg('openai_api_key'), 'Content-Type: application/json'],
+            json_encode(['model' => ai_model(), 'instructions' => $system, 'input' => [['role' => 'user', 'content' => $content]],
+                'text' => ['format' => ['type' => 'json_schema', 'name' => 'concepts', 'strict' => true, 'schema' => $schema]], 'max_output_tokens' => 12000], JSON_UNESCAPED_UNICODE), false, 170);
+        if ($r['code'] !== 200) throw new RuntimeException(ai_error_text($r, 'ChatGPT'));
+        $out = '';
+        foreach ((array)($r['json']['output'] ?? []) as $o) foreach ((array)($o['content'] ?? []) as $cc) if (($cc['type'] ?? '') === 'output_text') $out .= (string)$cc['text'];
+        $res = json_decode($out, true);
+    } else {
+        $content = [['type' => 'text', 'text' => $userText]];
+        foreach ($pics as $p) { $content[] = ['type' => 'text', 'text' => 'Picture for idea id ' . $p['id'] . ':']; $content[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => $p['data']]]; }
+        $r = http_call('POST', rtrim((string)cfg('anthropic_base', 'https://api.anthropic.com'), '/') . '/v1/messages', ['x-api-key: ' . cfg('anthropic_api_key'), 'anthropic-version: 2023-06-01', 'content-type: application/json'],
+            json_encode(['model' => ai_model(), 'max_tokens' => 12000, 'system' => $system, 'tools' => [['name' => 'concepts', 'description' => 'Save the concepts', 'input_schema' => $schema]],
+                'tool_choice' => ['type' => 'tool', 'name' => 'concepts'], 'messages' => [['role' => 'user', 'content' => $content]]], JSON_UNESCAPED_UNICODE), false, 170);
+        if ($r['code'] !== 200) throw new RuntimeException(ai_error_text($r, 'Claude'));
+        $res = null;
+        foreach ((array)($r['json']['content'] ?? []) as $cc) if (($cc['type'] ?? '') === 'tool_use') $res = (array)($cc['input'] ?? []);
+    }
+    if (!is_array($res) || empty($res['concepts'])) throw new RuntimeException(ai_name() . ' did not give an answer. Try again.');
+    q('UPDATE idea_boards SET write_up = ?, write_up_at = NOW() WHERE id = ?', [json_encode($res, JSON_UNESCAPED_UNICODE), $b['id']]);
+    return $res;
+}
