@@ -2119,3 +2119,10 @@ body.mb-full{overflow:hidden}
   .mb-card{touch-action:auto;user-select:auto}
   .mb-canvas{zoom:1!important}
 }
+
+/* On hold: stat tile and board column */
+.sum-strip{grid-template-columns:repeat(6,minmax(0,1fr))}
+@media (max-width:1100px){.sum-strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.sum-strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat.s-hold{background:#F1F5F9}.stat.s-hold b{color:#475569}.stat.s-hold .st-ic{color:#64748B}
+.col[data-stage="hold"]{background:#F1F5F9}
