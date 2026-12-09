@@ -2102,3 +2102,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0
 }
 @media (max-width:480px){ .mb-canvas{grid-template-columns:1fr} }
 .login-side .logo.light span,.login-side .logo span{color:#14532D}
+
+/* Mood board as a big canvas with zoom */
+.mb-scroll{height:calc(100vh - 230px);min-height:620px;cursor:grab}
+.mb-scroll.panning{cursor:grabbing;user-select:none}
+.mb-zoom{display:inline-flex;gap:4px;align-items:center}
+.mb-zoom .btn{min-width:34px;justify-content:center;padding-inline:8px}
+.mb-zl{min-width:58px!important;font-variant-numeric:tabular-nums}
+.mb-wrap.full{position:fixed;inset:0;z-index:60;border-radius:0;display:flex;flex-direction:column}
+.mb-wrap.full .mb-scroll{flex:1;height:auto;min-height:0}
+body.mb-full{overflow:hidden}
+@media (max-width:700px){.mb-zoom{display:none}.mb-scroll{cursor:default}}

@@ -107,9 +107,16 @@ if ($b) {
     <button type="button" class="btn sm" data-add="note"><?= icon('note', 16) ?>Note</button>
     <button type="button" class="btn sm" data-add="link"><?= icon('link', 16) ?>Link</button>
     <label class="btn sm"><?= icon('image', 16) ?>Picture<input type="file" accept="image/*" multiple hidden data-add-pic></label>
-    <span class="muted small mb-hint">Or drop or paste pictures anywhere on the board. Drag cards to arrange them.</span>
+    <span class="muted small mb-hint">Or drop or paste pictures anywhere on the board. Drag cards to arrange them. Drag the background to move around; Ctrl + scroll to zoom.</span>
     <?php else: ?><span class="muted small">This board is closed.</span><?php endif; ?>
     <span class="grow"></span>
+    <span class="mb-zoom" role="group" aria-label="Zoom">
+      <button type="button" class="btn sm" data-zoom="out" aria-label="Zoom out">−</button>
+      <button type="button" class="btn sm mb-zl" data-zoom="reset" data-zoom-label title="Back to 100%">100%</button>
+      <button type="button" class="btn sm" data-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" class="btn sm" data-zoom="fit">Fit</button>
+      <button type="button" class="btn sm" data-zoom="full" title="Full screen (Esc to leave)">⤢</button>
+    </span>
     <label class="small mb-filter"><input type="checkbox" data-only-short> Only shortlisted</label>
   </div>
   <div class="mb-scroll"><div class="mb-canvas" aria-live="polite"><p class="mb-empty muted">No ideas yet. Add the first one.</p></div></div>

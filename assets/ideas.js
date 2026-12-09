@@ -10,6 +10,45 @@
   let items = [], dragging = null, mode = 'note', editing = null;
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const phone = () => window.matchMedia('(max-width: 700px)').matches;
+  // Zoom: the canvas is scaled with CSS zoom, card positions stay in canvas pixels
+  let z = 1; try { z = parseFloat(localStorage.getItem('mbZoom')) || 1; } catch (_) {}
+  const zl = root.querySelector('[data-zoom-label]');
+  function setZoom(nz, cx, cy) {
+    nz = Math.min(2, Math.max(0.25, Math.round(nz * 100) / 100));
+    if (phone()) nz = 1;
+    const r = scroller.getBoundingClientRect();
+    cx = cx ?? r.width / 2; cy = cy ?? r.height / 2;
+    const px = (scroller.scrollLeft + cx) / z, py = (scroller.scrollTop + cy) / z;
+    z = nz; canvas.style.zoom = z; if (zl) zl.textContent = Math.round(z * 100) + '%';
+    scroller.scrollLeft = px * z - cx; scroller.scrollTop = py * z - cy;
+    try { localStorage.setItem('mbZoom', z); } catch (_) {}
+  }
+  function fit() {
+    let mx = 0, my = 0; items.forEach((i) => { mx = Math.max(mx, i.x + 280); my = Math.max(my, i.y + 360); });
+    if (!mx) return setZoom(1);
+    setZoom(Math.min(1, (scroller.clientWidth - 20) / mx, (scroller.clientHeight - 20) / my)); scroller.scrollTo(0, 0);
+  }
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-zoom]'); if (!b) return;
+    const k = b.dataset.zoom;
+    if (k === 'in') setZoom(z * 1.2); else if (k === 'out') setZoom(z / 1.2); else if (k === 'fit') fit(); else if (k === 'reset') setZoom(1);
+    else if (k === 'full') { root.classList.toggle('full'); document.body.classList.toggle('mb-full'); }
+  });
+  scroller.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault(); const r = scroller.getBoundingClientRect();
+    setZoom(z * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('full')) { root.classList.remove('full'); document.body.classList.remove('mb-full'); } });
+  // Drag the empty canvas to pan around
+  let pan = null;
+  scroller.addEventListener('pointerdown', (e) => {
+    if (phone() || e.button !== 0 || e.target.closest('.mb-card')) return;
+    pan = { x: e.clientX, y: e.clientY, l: scroller.scrollLeft, t: scroller.scrollTop }; scroller.classList.add('panning');
+  });
+  window.addEventListener('pointermove', (e) => { if (pan) { scroller.scrollLeft = pan.l - (e.clientX - pan.x); scroller.scrollTop = pan.t - (e.clientY - pan.y); } });
+  window.addEventListener('pointerup', () => { pan = null; scroller.classList.remove('panning'); });
+  setTimeout(() => setZoom(z), 0);
 
   async function call(a, data = {}, file) {
     const fd = new FormData(); fd.append('csrf', DW.csrf); fd.append('board_id', board);
@@ -37,7 +76,7 @@
     canvas.querySelector('.mb-empty').hidden = show.length > 0;
     const keep = new Set(show.map((i) => String(i.id)));
     canvas.querySelectorAll('.mb-card').forEach((el) => { if (!keep.has(el.dataset.id)) el.remove(); });
-    let maxX = 1200, maxY = 700;
+    let maxX = 2600, maxY = 1700;
     show.forEach((i) => {
       let el = canvas.querySelector(`.mb-card[data-id="${i.id}"]`);
       const sig = JSON.stringify([i.title, i.body, i.thumb, i.likes, i.liked, i.short, i.color]);
@@ -46,7 +85,7 @@
       el.classList.toggle('short', i.short); el.classList.toggle('k-' + i.kind, true);
       el.style.background = i.color;
       if (dragging?.el !== el) { el.style.left = i.x + 'px'; el.style.top = i.y + 'px'; }
-      maxX = Math.max(maxX, i.x + 320); maxY = Math.max(maxY, i.y + 420);
+      maxX = Math.max(maxX, i.x + 900); maxY = Math.max(maxY, i.y + 900);
     });
     canvas.style.width = maxX + 'px'; canvas.style.height = maxY + 'px';
   }
@@ -61,7 +100,7 @@
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const dx = e.clientX - dragging.sx, dy = e.clientY - dragging.sy;
+    const dx = (e.clientX - dragging.sx) / z, dy = (e.clientY - dragging.sy) / z;
     if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true;
     dragging.el.style.left = Math.max(0, dragging.ox + dx) + 'px'; dragging.el.style.top = Math.max(0, dragging.oy + dy) + 'px';
   });
@@ -87,7 +126,7 @@
   // Where a new card lands: the first free spot in view, row by row
   const taken = [];
   const spot = () => {
-    const w = Math.max(560, scroller.clientWidth), x0 = scroller.scrollLeft + 30, y0 = scroller.scrollTop + 30;
+    const w = Math.max(560, scroller.clientWidth / z), x0 = Math.round(scroller.scrollLeft / z) + 30, y0 = Math.round(scroller.scrollTop / z) + 30;
     const cols = Math.max(1, Math.floor((w - 30) / 280));
     for (let r = 0; r < 40; r++) for (let c = 0; c < cols; c++) {
       const x = x0 + c * 280, y = y0 + r * 300;
