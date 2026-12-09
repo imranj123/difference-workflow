@@ -2113,3 +2113,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0
 .mb-wrap.full .mb-scroll{flex:1;height:auto;min-height:0}
 body.mb-full{overflow:hidden}
 @media (max-width:700px){.mb-zoom{display:none}.mb-scroll{cursor:default}}
+/* Phones: the board is a plain column that scrolls with the page; swiping on cards scrolls too */
+@media (max-width:700px){
+  .mb-scroll{height:auto!important;min-height:0!important;overflow:visible}
+  .mb-card{touch-action:auto;user-select:auto}
+  .mb-canvas{zoom:1!important}
+}
