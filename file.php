@@ -23,6 +23,10 @@ if (!$ok && $dtok !== '' && in_array($f['kind'], ['print', 'art'], true)) {
     $dt = row('SELECT version FROM tasks WHERE id = ? AND delivery_token = ?', [$f['task_id'], $dtok]);
     $ok = $dt && ($f['kind'] === 'print' || (int)$f['version'] === (int)$dt['version']);
 }
+$vtok = preg_replace('/[^a-f0-9]/', '', (string)($_GET['v'] ?? ''));
+if (!$ok && $vtok !== '' && $f['kind'] === 'art') {
+    $ok = (bool)val('SELECT id FROM tasks WHERE id = ? AND view_token = ? AND version = ?', [$f['task_id'], $vtok, $f['version']]);
+}
 if (!$ok) { http_response_code(403); exit('No access'); }
 try {
     if (str_starts_with($f['drive_file_id'], 'local:')) {

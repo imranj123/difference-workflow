@@ -2127,3 +2127,5 @@ body.mb-full{overflow:hidden}
 .stat.s-hold{background:#F1F5F9}.stat.s-hold b{color:#475569}.stat.s-hold .st-ic{color:#64748B}
 .col[data-stage="hold"]{background:#F1F5F9}
 .undo-card{padding:16px 20px}
+.view-link{margin-top:10px}
+.view-link .inline-form{margin-top:4px}

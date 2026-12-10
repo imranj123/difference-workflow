@@ -567,6 +567,14 @@ page_start($t['title'], 'board');
             </details>
           </div>
         <?php endif; ?>
+        <?php if (in_array($role, ['admin', 'manager'], true)): $vl = view_link(view_token($t)); ?>
+          <div class="group-link view-link">
+            <span class="lbl">Link just to watch</span>
+            <div class="link-row"><input readonly value="<?= h($vl) ?>" aria-label="Watch-only link"><button type="button" class="btn sm" data-copy="<?= h($vl) ?>"><?= icon('link', 14) ?>Copy</button><a class="btn sm wa" href="<?= h('https://wa.me/?text=' . rawurlencode('Have a look at "' . $t['title'] . '": ' . $vl)) ?>" target="_blank" rel="noopener">WhatsApp</a></div>
+            <p class="muted small">For anyone who only needs to see it. They can't approve or comment, and it always shows the latest version.</p>
+            <form method="post" class="inline-form"><?= csrf_field() ?><button class="link small" name="do" value="view_link_new" onclick="return confirm('Make a new link? The old one will stop working.')">Stop the old link and make a new one</button></form>
+          </div>
+        <?php endif; ?>
         <ul class="appr-list">
           <?php foreach ($approvals as $a): $link = approval_link($a['token']); $wa = 'https://wa.me/' . (wa_phone($a['approver_phone']) ?? '') . '?text=' . rawurlencode("Hi {$a['approver_name']}, please review \"{$t['title']}\" (version {$a['version']}) and approve or request changes here: $link"); ?>
             <li>

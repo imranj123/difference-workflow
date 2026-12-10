@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 46) return;
+    if ($v >= 47) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -444,6 +444,8 @@ function migrate(): void {
     set_setting('schema_version', '45');
     if (!$has('idea_boards', 'brief_refs')) db()->exec('ALTER TABLE idea_boards ADD COLUMN brief_refs TEXT NULL AFTER brief');
     set_setting('schema_version', '46');
+    if (!$has('tasks', 'view_token')) db()->exec('ALTER TABLE tasks ADD COLUMN view_token VARCHAR(40) NULL, ADD UNIQUE KEY view_token (view_token)');
+    set_setting('schema_version', '47');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -882,6 +884,12 @@ function do_action_inner(array $t, array $u, string $act, array $in): string {
             }
             log_event($t['id'], $u, 'sent a reminder to the client');
             return $n ? "Reminder sent on WhatsApp to $n." : 'WhatsApp is not set up: copy the links and send them yourself.';
+
+        case 'view_link_new':
+            $need('admin', 'manager');
+            q('UPDATE tasks SET view_token = ? WHERE id = ?', [bin2hex(random_bytes(16)), $t['id']]);
+            log_event($t['id'], $u, 'made a new watch-only link (the old one stops working)');
+            return 'New watch-only link made. The old one no longer works.';
 
         case 'link_sent':
             $need('admin', 'manager'); $at('client');
@@ -1487,3 +1495,12 @@ function waiting_on_me(array $t, array $u): bool {
         default => false,
     };
 }
+
+// A link anyone can open to watch or view the latest version. No approving, no comments.
+function view_token(array $t): string {
+    if (!empty($t['view_token'])) return (string)$t['view_token'];
+    $tok = bin2hex(random_bytes(16));
+    q('UPDATE tasks SET view_token = ? WHERE id = ? AND view_token IS NULL', [$tok, $t['id']]);
+    return (string)val('SELECT view_token FROM tasks WHERE id = ?', [$t['id']]);
+}
+function view_link(string $tok): string { return rtrim((string)cfg('app_url'), '/') . '/view.php?t=' . $tok; }
