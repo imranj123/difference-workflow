@@ -246,11 +246,11 @@
     let seen = new Set();
     try { seen = new Set(JSON.parse(sessionStorage.getItem('dwSeen') || '[]')); } catch (e) { /* private mode */ }
     const remember = () => { try { sessionStorage.setItem('dwSeen', JSON.stringify([...seen])); } catch (e) { /* ignore */ } };
-    const showPop = (title, text, url, noticeId) => {
+    const showPop = (title, text, url, noticeId, label) => {
       if (!pop) return;
       $('#popTitle').textContent = title; const pt = $('#popText'); pt.textContent = '';
-      if (Array.isArray(text)) { const ul = document.createElement('ul'); ul.className = 'bul-list'; text.forEach((s) => { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); }); pt.appendChild(ul); }
-      else { const p = document.createElement('p'); p.textContent = text; pt.appendChild(p); } $('#popGo').href = url;
+      if (Array.isArray(text)) { const ul = document.createElement('ul'); ul.className = 'bul-list'; text.forEach((s) => { const li = document.createElement('li'); if (Array.isArray(s)) { const tag = document.createElement('span'); tag.className = 'n-tag t-' + s[1]; tag.textContent = s[0]; li.appendChild(tag); li.appendChild(document.createTextNode(s[2])); } else li.textContent = s; ul.appendChild(li); }); pt.appendChild(ul); }
+      else { const p = document.createElement('p'); if (label) { const tag = document.createElement('span'); tag.className = 'n-tag t-' + label[1]; tag.textContent = label[0]; p.appendChild(tag); } p.appendChild(document.createTextNode(text)); pt.appendChild(p); } $('#popGo').href = url;
       pop.dataset.notice = noticeId || '';
       pop.hidden = false; pop.classList.remove('in'); void pop.offsetWidth; pop.classList.add('in');
     };
@@ -283,8 +283,8 @@
         // New jobs, changes, approvals and other updates: pop up once, then mark as seen
         const nts = (j.notices || []).filter((x) => !seen.has(x.key));
         if (nts.length) {
-          if (nts.length === 1) showPop(nts[0].title, nts[0].text, nts[0].url, nts[0].id);
-          else showPop(nts.length + ' new updates', nts.slice(-5).map((x) => (x.title + ': ' + x.text).slice(0, 120)), DW.base + '/index.php?p=mine', 'all');
+          if (nts.length === 1) showPop(nts[0].title, nts[0].text, nts[0].url, nts[0].id, nts[0].label);
+          else showPop(nts.length + ' new updates', nts.slice(-5).map((x) => [...(x.label || ['Update', 'grey']), (x.title === 'New update' ? x.text : x.title).slice(0, 90)]), DW.base + '/index.php?p=mine', 'all');
           nts.forEach((x) => seen.add(x.key)); remember();
           return;
         }

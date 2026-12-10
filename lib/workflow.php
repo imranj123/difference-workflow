@@ -1553,3 +1553,30 @@ function hold_reminders(bool $force = false): void {
         log_event((int)$t['id'], null, 'sent the on-hold reminder', 'log', 'System');
     }
 }
+
+// A short label for a notice, worked out from its wording: [text, tone]
+function notice_label(string $title, string $body): array {
+    $s = mb_strtolower($body !== '' ? $body : $title);
+    $map = [
+        ['undid the change request', 'Undone', 'grey'],
+        ['reminder', 'Reminder', 'amber'],
+        ['team report', 'Report', 'grey'], ['signing', 'Agreement', 'purple'], ['signed', 'Agreement', 'purple'],
+        ['urgent', 'Urgent', 'red'],
+        ['on hold', 'On hold', 'grey'],
+        ['taken it off hold', 'Back on', 'green'], ['off hold', 'Back on', 'green'],
+        ['asked for changes', 'Changes needed', 'red'], ['changes needed', 'Changes needed', 'red'], ['client changes', 'Changes needed', 'red'], ['late change', 'Changes needed', 'red'],
+        ['ideas wanted', 'Ideation', 'purple'],
+        ['brief approval', 'Brief approval', 'orange'], ['for brief', 'Brief approval', 'orange'], ['approve the brief', 'Brief approval', 'orange'], ['new request', 'New job', 'blue'],
+        ['ready for the client', 'Send to client', 'blue'],
+        ['print file', 'Print file', 'purple'], ['print-ready', 'Print file', 'purple'],
+        ['approved', 'Approved', 'green'],
+        ['commented', 'Comment', 'blue'], ['asked', 'Question', 'blue'], ['answered', 'Answer', 'blue'],
+        ['ideas wanted', 'Ideation', 'purple'],
+        ['posted', 'Posted', 'green'],
+        ['new request', 'New job', 'blue'], ['new job', 'New job', 'blue'], ['assigned', 'New job', 'blue'],
+        ['uploaded', 'New version', 'blue'], ['new version', 'New version', 'blue'], ['file', 'Files', 'blue'], ['link', 'Files', 'blue'],
+        ['heads up', 'Workload', 'amber'], ['report', 'Report', 'grey'],
+    ];
+    foreach ($map as [$k, $l, $c]) if (str_contains($s, $k)) return [$l, $c];
+    return ['Update', 'grey'];
+}

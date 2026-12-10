@@ -2157,3 +2157,12 @@ body.mb-full{overflow:hidden}
 #urgentList{flex-basis:100%;margin-left:0}
 #popText .bul-list{margin:6px 0 10px;font-size:14px}
 #popText p{margin:4px 0 10px}
+
+/* Small labels in the update pop-up */
+.n-tag{display:inline-block;margin-right:6px;padding:1px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;vertical-align:1px;white-space:nowrap}
+.n-tag.t-green{background:#DCFCE7;color:#166534}.n-tag.t-red{background:#FEE2E2;color:#B91C1C}
+.n-tag.t-orange{background:#FFEDD5;color:#C2410C}.n-tag.t-blue{background:#DBEAFE;color:#1D4ED8}
+.n-tag.t-purple{background:#EDE9FE;color:#6D28D9}.n-tag.t-amber{background:#FEF3C7;color:#92400E}
+.n-tag.t-grey{background:#F1F5F9;color:#475569}
+#popText .bul-list{list-style:none;padding-left:0;gap:6px}
+#popText .bul-list li{list-style:none}
