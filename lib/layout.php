@@ -100,7 +100,7 @@ function page_start(string $title, string $active = ''): void {
 <?php if ($u && $u['role'] !== 'client'): $urg = my_urgent($u); ?>
   <div class="urgent-bar" id="urgentBar"<?= $urg ? '' : ' hidden' ?> role="alert">
     <b><?= count($urg) ?> urgent job<?= count($urg) === 1 ? '' : 's' ?> waiting on you:</b>
-    <span id="urgentList"><?php foreach ($urg as $i => $x): ?><?= $i ? ', ' : '' ?><a href="<?= h(url('task', ['id' => $x['id']])) ?>"><?= h($x['title']) ?></a><?php endforeach; ?></span>
+    <ul id="urgentList" class="bul-list"><?php foreach ($urg as $x): ?><li><a href="<?= h(url('task', ['id' => $x['id']])) ?>"><?= h($x['title']) ?></a></li><?php endforeach; ?></ul>
   </div>
 <?php endif; ?>
 <?php if ($u && $u['role'] !== 'client'): $qs = my_questions($u); $as = my_answers($u); ?>
@@ -129,7 +129,7 @@ function page_end(): void {
   </div>
 </div>
 <?php endif; ?>
-<div class="popup" id="popup" hidden role="alert"><button type="button" class="icon-btn pop-x" aria-label="Close">&times;</button><b id="popTitle"></b><p id="popText"></p><a class="btn pri sm" id="popGo" href="#">Open</a></div>
+<div class="popup" id="popup" hidden role="alert"><button type="button" class="icon-btn pop-x" aria-label="Close">&times;</button><b id="popTitle"></b><div id="popText"></div><a class="btn pri sm" id="popGo" href="#">Open</a></div>
 <script src="<?= h(asset('slider.js')) ?>"></script>
 <script src="<?= h(asset('app.js')) ?>"></script>
 </body>

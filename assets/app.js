@@ -248,7 +248,9 @@
     const remember = () => { try { sessionStorage.setItem('dwSeen', JSON.stringify([...seen])); } catch (e) { /* ignore */ } };
     const showPop = (title, text, url, noticeId) => {
       if (!pop) return;
-      $('#popTitle').textContent = title; $('#popText').textContent = text; $('#popGo').href = url;
+      $('#popTitle').textContent = title; const pt = $('#popText'); pt.textContent = '';
+      if (Array.isArray(text)) { const ul = document.createElement('ul'); ul.className = 'bul-list'; text.forEach((s) => { const li = document.createElement('li'); li.textContent = s; ul.appendChild(li); }); pt.appendChild(ul); }
+      else { const p = document.createElement('p'); p.textContent = text; pt.appendChild(p); } $('#popGo').href = url;
       pop.dataset.notice = noticeId || '';
       pop.hidden = false; pop.classList.remove('in'); void pop.offsetWidth; pop.classList.add('in');
     };
@@ -262,7 +264,7 @@
         const j = await api('urgent', {});
         if (bar) {
           const fresh = j.jobs.some((x) => !knownJobs.has(x.url));
-          $('#urgentList').innerHTML = j.jobs.map((x) => '<a href="' + esc(x.url) + '">' + esc(x.title) + '</a>').join(', ');
+          $('#urgentList').innerHTML = j.jobs.map((x) => '<li><a href="' + esc(x.url) + '">' + esc(x.title) + '</a></li>').join('');
           $('b', bar).textContent = j.jobs.length + ' urgent job' + (j.jobs.length === 1 ? '' : 's') + ' waiting on you:';
           bar.hidden = !j.jobs.length;
           if (fresh && !first) { bar.classList.remove('flash-in'); void bar.offsetWidth; bar.classList.add('flash-in'); }
@@ -282,7 +284,7 @@
         const nts = (j.notices || []).filter((x) => !seen.has(x.key));
         if (nts.length) {
           if (nts.length === 1) showPop(nts[0].title, nts[0].text, nts[0].url, nts[0].id);
-          else showPop(nts.length + ' new updates', nts.slice(-4).map((x) => x.title + ': ' + x.text).join(' · ').slice(0, 300), DW.base + '/index.php?p=mine', 'all');
+          else showPop(nts.length + ' new updates', nts.slice(-5).map((x) => (x.title + ': ' + x.text).slice(0, 120)), DW.base + '/index.php?p=mine', 'all');
           nts.forEach((x) => seen.add(x.key)); remember();
           return;
         }

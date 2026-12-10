@@ -2149,3 +2149,11 @@ body.mb-full{overflow:hidden}
 .hold-rem{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
 .hold-rem-pop{margin-left:auto}
 .hold-rem-pop .pop-card{right:0;left:auto}
+
+/* Lists in the urgent bar and the update pop-up */
+.bul-list{margin:4px 0 0;padding-left:20px;display:grid;gap:3px}
+.bul-list li{list-style:disc}
+#urgentBar{align-items:flex-start;flex-wrap:wrap}
+#urgentList{flex-basis:100%;margin-left:0}
+#popText .bul-list{margin:6px 0 10px;font-size:14px}
+#popText p{margin:4px 0 10px}
