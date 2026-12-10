@@ -2143,3 +2143,9 @@ body.mb-full{overflow:hidden}
 .opt-pick legend{margin-bottom:8px}
 .opt-pick label{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border:1.5px solid var(--line);border-radius:999px;cursor:pointer;font-weight:600}
 .opt-pick label:has(input:checked){border-color:#4338CA;background:#EEF2FF}
+
+/* On-hold reminder */
+.hold-banner{flex-wrap:wrap}
+.hold-rem{display:inline-flex;align-items:center;gap:4px;margin-left:6px}
+.hold-rem-pop{margin-left:auto}
+.hold-rem-pop .pop-card{right:0;left:auto}

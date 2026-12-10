@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 48) return;
+    if ($v >= 49) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -449,6 +449,8 @@ function migrate(): void {
     if (!$has('tasks', 'art_options')) db()->exec('ALTER TABLE tasks ADD COLUMN art_options TINYINT(1) NOT NULL DEFAULT 0');
     if (!$has('approvals', 'chosen_file')) db()->exec('ALTER TABLE approvals ADD COLUMN chosen_file INT NULL');
     set_setting('schema_version', '48');
+    if (!$has('tasks', 'hold_remind_at')) db()->exec('ALTER TABLE tasks ADD COLUMN hold_remind_at DATETIME NULL, ADD COLUMN hold_remind_to INT NULL');
+    set_setting('schema_version', '49');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -976,14 +978,22 @@ function do_action_inner(array $t, array $u, string $act, array $in): string {
             $need('admin', 'manager');
             if ($t['stage'] === 'posted') throw new RuntimeException('This job is already finished.');
             $why = mb_substr($note, 0, 255);
-            q('UPDATE tasks SET on_hold = 1, hold_note = ?, hold_by = ?, hold_at = NOW() WHERE id = ?', [$why ?: null, $u['name'], $t['id']]);
-            log_event($t['id'], $u, 'put it ON HOLD' . ($why ? ": $why" : ''));
+            $rem = hold_remind_parse(post('remind_at'));
+            q('UPDATE tasks SET on_hold = 1, hold_note = ?, hold_by = ?, hold_at = NOW(), hold_remind_at = ?, hold_remind_to = ? WHERE id = ?', [$why ?: null, $u['name'], $rem, $rem ? $u['id'] : null, $t['id']]);
+            log_event($t['id'], $u, 'put it ON HOLD' . ($why ? ": $why" : '') . ($rem ? ' (reminder ' . nice_time($rem) . ')' : ''));
             if ($t['designer_id'] && (int)$t['designer_id'] !== (int)$u['id']) alert_user(user_get((int)$t['designer_id']), "On hold: $title. Please stop work on it until it's taken off hold." . ($why ? " ($why)" : '') . " $link", $t['id']);
             return 'Job is on hold. ' . ($t['designer_name'] ?: 'The editor') . ' was told to stop until you take it off hold.';
 
+        case 'hold_remind':
+            $need('admin', 'manager');
+            if (!(int)$t['on_hold']) throw new RuntimeException('This job isn\'t on hold.');
+            $rem = hold_remind_parse(post('remind_at'));
+            q('UPDATE tasks SET hold_remind_at = ?, hold_remind_to = ? WHERE id = ?', [$rem, $rem ? $u['id'] : null, $t['id']]);
+            return $rem ? 'Reminder set for ' . nice_time($rem) . '.' : 'Reminder removed.';
+
         case 'unhold':
             $need('admin', 'manager');
-            q('UPDATE tasks SET on_hold = 0, hold_note = NULL, hold_by = NULL, hold_at = NULL WHERE id = ?', [$t['id']]);
+            q('UPDATE tasks SET on_hold = 0, hold_note = NULL, hold_by = NULL, hold_at = NULL, hold_remind_at = NULL, hold_remind_to = NULL WHERE id = ?', [$t['id']]);
             log_event($t['id'], $u, 'took it off hold');
             if ($t['designer_id'] && (int)$t['designer_id'] !== (int)$u['id']) alert_user(user_get((int)$t['designer_id']), "Back on: $title is off hold. You can carry on with it. $link", $t['id']);
             return 'Taken off hold. ' . ($t['designer_name'] ?: 'The editor') . ' was told to carry on.';
@@ -1521,4 +1531,25 @@ function option_letter(int $i): string { return 'Option ' . chr(65 + $i % 26); }
 function chosen_option_label(array $a, array $files): string {
     foreach ($files as $i => $f) if ((int)$f['id'] === (int)($a['chosen_file'] ?? 0)) return option_letter($i);
     return '';
+}
+
+// Reminder for a job on hold, so it isn't forgotten.
+function hold_remind_parse(string $v): ?string {
+    $v = trim($v);
+    if ($v === '') return null;
+    $ts = strtotime($v);
+    if (!$ts) throw new RuntimeException('That reminder date and time isn\'t valid.');
+    if ($ts < time() + 60) throw new RuntimeException('Pick a reminder time in the future.');
+    return date('Y-m-d H:i:00', $ts);
+}
+function hold_reminders(bool $force = false): void {
+    if (!$force && (int)setting('hold_remind_run', '0') > time() - 60) return;
+    set_setting('hold_remind_run', (string)time());
+    foreach (rows('SELECT t.*, b.name brand_name FROM tasks t JOIN brands b ON b.id = t.brand_id WHERE t.on_hold = 1 AND t.hold_remind_at IS NOT NULL AND t.hold_remind_at <= NOW() LIMIT 20') as $t) {
+        q('UPDATE tasks SET hold_remind_at = NULL WHERE id = ? AND hold_remind_at IS NOT NULL', [$t['id']]);
+        $to = $t['hold_remind_to'] ? user_get((int)$t['hold_remind_to']) : null;
+        $msg = 'Reminder: "' . short($t['title']) . '" (' . $t['brand_name'] . ') is still on hold' . ($t['hold_note'] ? ': ' . $t['hold_note'] : '') . '. Check if it can go ahead. ' . url('task', ['id' => $t['id']]);
+        if ($to) alert_user($to, $msg, (int)$t['id']); else alert_role('admin', $msg, (int)$t['id']);
+        log_event((int)$t['id'], null, 'sent the on-hold reminder', 'log', 'System');
+    }
 }

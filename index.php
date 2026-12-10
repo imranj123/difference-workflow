@@ -6,6 +6,7 @@ require __DIR__ . '/lib/layout.php';
 if (!val("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'")) redirect(rtrim((string)cfg('app_url'), '/') . '/install.php');
 
 migrate();
+after_response(function () { try { hold_reminders(); } catch (Throwable $e) { error_log("[hold remind] " . $e->getMessage()); } });
 $page = preg_replace('/[^a-z_]/', '', get('p', ''));
 $pages = ['login', 'logout', 'board', 'mine', 'task', 'new', 'chat', 'alerts', 'settings', 'approvals', 'archive', 'device', 'finals', 'announce', 'analytics', 'calendars', 'calendar', 'team', 'events', 'onboard', 'campaigns', 'campaign', 'files', 'ideas'];
 if ($page === '') {
