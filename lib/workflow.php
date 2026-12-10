@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 47) return;
+    if ($v >= 48) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -446,6 +446,9 @@ function migrate(): void {
     set_setting('schema_version', '46');
     if (!$has('tasks', 'view_token')) db()->exec('ALTER TABLE tasks ADD COLUMN view_token VARCHAR(40) NULL, ADD UNIQUE KEY view_token (view_token)');
     set_setting('schema_version', '47');
+    if (!$has('tasks', 'art_options')) db()->exec('ALTER TABLE tasks ADD COLUMN art_options TINYINT(1) NOT NULL DEFAULT 0');
+    if (!$has('approvals', 'chosen_file')) db()->exec('ALTER TABLE approvals ADD COLUMN chosen_file INT NULL');
+    set_setting('schema_version', '48');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -933,6 +936,13 @@ function do_action_inner(array $t, array $u, string $act, array $in): string {
             $worker(); $at('design');
             q('UPDATE tasks SET blog_body = ? WHERE id = ?', [trim((string)($in['blog_body'] ?? '')), $t['id']]);
             return 'Draft saved.';
+
+        case 'art_options':
+            if (!in_array($role, ['admin', 'manager'], true) && !does_the_work($t, $u)) throw new RuntimeException('Your role can\'t do that.');
+            $on = post('on') === '1' ? 1 : 0;
+            q('UPDATE tasks SET art_options = ? WHERE id = ?', [$on, $t['id']]);
+            log_event($t['id'], $u, $on ? 'marked the files as options for the client to choose from' : 'marked the files as one post (not options)');
+            return $on ? 'Marked as options. The client will pick one when approving.' : 'Marked as one post.';
 
         case 'move_slide':
             $worker(); $at('design');
@@ -1504,3 +1514,11 @@ function view_token(array $t): string {
     return (string)val('SELECT view_token FROM tasks WHERE id = ?', [$t['id']]);
 }
 function view_link(string $tok): string { return rtrim((string)cfg('app_url'), '/') . '/view.php?t=' . $tok; }
+
+// Options: the designer sent several versions of one post and the client picks one.
+function has_options(array $t): bool { return (int)($t['art_options'] ?? 0) === 1 && !is_carousel($t) && !is_blog($t); }
+function option_letter(int $i): string { return 'Option ' . chr(65 + $i % 26); }
+function chosen_option_label(array $a, array $files): string {
+    foreach ($files as $i => $f) if ((int)$f['id'] === (int)($a['chosen_file'] ?? 0)) return option_letter($i);
+    return '';
+}

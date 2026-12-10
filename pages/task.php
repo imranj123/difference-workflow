@@ -203,8 +203,9 @@ page_start($t['title'], 'board');
             return $o . '</div>';
         }); ?>
         <p class="muted small slide-names"><?= count($files) ?> slides<?= (int)$t['slide_count'] ? ' (brief asks for ' . (int)$t['slide_count'] . ')' : '' ?> · <?php foreach ($files as $i => $f): ?><a href="<?= h(drive_file_link($f['drive_file_id'])) ?>" target="_blank" rel="noopener"><?= $i + 1 ?>. <?= h($f['name']) ?></a><?= $i < count($files) - 1 ? ' · ' : '' ?><?php endforeach; ?></p>
-      <?php else: foreach ($files as $f): $m = (string)$f['mime']; ?>
-        <figure>
+      <?php else: $opts = has_options($t) && count($files) > 1; foreach ($files as $fi => $f): $m = (string)$f['mime']; ?>
+        <figure<?= $opts ? ' class="opt-fig"' : '' ?>>
+          <?php if ($opts): $pickers = array_filter($approvals ?? [], fn($a) => (int)($a['chosen_file'] ?? 0) === (int)$f['id']); ?><div class="opt-tag"><?= option_letter($fi) ?><?php if ($pickers): ?> <span class="opt-chosen"><?= icon('ok', 13) ?>Chosen by <?= h(implode(', ', array_column($pickers, 'approver_name'))) ?></span><?php endif; ?></div><?php endif; ?>
           <?php if (str_starts_with($m, 'image/')): ?><img src="<?= h($fileUrl($f)) ?>" alt="<?= h($f['name']) ?>" loading="lazy">
           <?php elseif (str_starts_with($m, 'video/')): ?><video src="<?= h($fileUrl($f)) ?>" controls preload="metadata"></video>
           <?php else: ?><a class="file-chip" href="<?= h($fileUrl($f)) ?>" target="_blank" rel="noopener"><?= icon('clip') ?><?= h($f['name']) ?></a><?php endif; ?>
@@ -212,6 +213,12 @@ page_start($t['title'], 'board');
         </figure>
       <?php endforeach; endif; ?>
     </div>
+    <?php if (!$isBlog && !is_carousel($t) && count($files) > 1 && $view === (int)$t['version'] && (in_array($role, ['admin', 'manager'], true) || does_the_work($t, $u))): $isOpt = has_options($t); ?>
+      <form method="post" class="opt-toggle<?= $isOpt ? ' on' : '' ?>"><?= csrf_field() ?><input type="hidden" name="on" value="<?= $isOpt ? 0 : 1 ?>">
+        <span><b><?= $isOpt ? 'These are options' : 'Are these options for one post?' ?></b><small class="muted"><?= $isOpt ? 'The client picks one when approving.' : 'Mark them as Option A, B, C… so the client picks one.' ?></small></span>
+        <button class="btn sm" name="do" value="art_options"><?= $isOpt ? 'They\'re all one post' : 'Mark as options' ?></button>
+      </form>
+    <?php endif; ?>
     <?php if ($canUpload): ?>
       <div class="uploader" data-uploader data-task="<?= (int)$t['id'] ?>">
         <?php if (!drive_connected()): ?>
@@ -579,7 +586,7 @@ page_start($t['title'], 'board');
           <?php foreach ($approvals as $a): $link = approval_link($a['token']); $wa = 'https://wa.me/' . (wa_phone($a['approver_phone']) ?? '') . '?text=' . rawurlencode("Hi {$a['approver_name']}, please review \"{$t['title']}\" (version {$a['version']}) and approve or request changes here: $link"); ?>
             <li>
               <div class="ap-row<?= $a['forwarded_from'] ? ' fwd' : '' ?>"><?= avatar($a['approver_name'], 30) ?><div class="grow"><b><?= h($a['approver_name']) ?></b><?= $a['forwarded_from'] ? ' <span class="muted small">· sent by ' . h($names[$a['forwarded_from']] ?? 'client') . '</span>' : '' ?>
-                <div class="small st-<?= h($a['status']) ?>"><?= h(['pending' => $a['opened_at'] ? 'Opened ' . ago($a['opened_at']) . ', no reply yet' : 'Waiting', 'approved' => 'Approved ' . nice_time($a['responded_at']), 'changes' => 'Asked for changes ' . nice_time($a['responded_at']), 'closed' => 'Not needed any more'][$a['status']]) ?></div></div></div>
+                <div class="small st-<?= h($a['status']) ?>"><?= h(['pending' => $a['opened_at'] ? 'Opened ' . ago($a['opened_at']) . ', no reply yet' : 'Waiting', 'approved' => 'Approved ' . nice_time($a['responded_at']) . (($ch = chosen_option_label($a, $files)) !== '' ? ' · chose ' . $ch : ''), 'changes' => 'Asked for changes ' . nice_time($a['responded_at']), 'closed' => 'Not needed any more'][$a['status']]) ?></div></div></div>
               <?php if ($a['comment']): ?><p class="quote small"><?= h($a['comment']) ?></p><?php endif; ?>
               <?= $voice($a['voice_file_id']) ?>
               <?php if ($a['forwarded_from'] && $a['status'] === 'pending' && $role !== 'designer'): ?>

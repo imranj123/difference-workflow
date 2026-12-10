@@ -127,7 +127,17 @@ if ($state === 'open' && !$isComment && is_post() && !in_array(post('decision'),
         try {
             $voiceId = $hasVoice ? store_voice($t, $a, $_FILES['voice'], $who) : null;
             $markIds = $hasMark ? store_markups($t, $a, $who) : [];
+            $pick = 0;
+            if ($decision === 'approve' && has_options($t)) {
+                $pick = (int)post('option');
+                if (!$pick || !val("SELECT id FROM task_files WHERE id = ? AND task_id = ? AND version = ? AND kind = 'art'", [$pick, $t['id'], $a['version']])) throw new RuntimeException('Please pick the option you want to go with.');
+            }
             respond_approval($a, $decision, $comment, $who, $voiceId, $markIds);
+            if ($pick) {
+                q('UPDATE approvals SET chosen_file = ? WHERE id = ?', [$pick, $a['id']]);
+                $fl = rows("SELECT id FROM task_files WHERE task_id = ? AND version = ? AND kind = 'art' ORDER BY COALESCE(sort, id), id", [$t['id'], $a['version']]);
+                log_event((int)$t['id'], null, 'chose ' . chosen_option_label(['chosen_file' => $pick], $fl), 'log', $who);
+            }
             redirect(approval_link($tok));
         } catch (Throwable $e) {
             error_log('[workflow voice] ' . $e->getMessage());
@@ -169,7 +179,9 @@ $work = function () use ($t, $a, $files, $carousel, $base, $tok): void { ?>
   <script src="<?= h(asset('slider.js')) ?>"></script>
   <?php elseif ($files || !is_blog($t)): ?>
   <div class="cl-art">
-    <?php foreach ($files as $f): $src = $base . '/file.php?id=' . $f['id'] . '&t=' . rawurlencode($tok); $m = (string)$f['mime']; ?>
+    <?php $opts = has_options($t) && count($files) > 1; if ($opts): ?><p class="cl-swipe muted small"><?= count($files) ?> options. Look through them, then pick the one you want when you approve.</p><?php endif; ?>
+    <?php foreach ($files as $fi => $f): $src = $base . '/file.php?id=' . $f['id'] . '&t=' . rawurlencode($tok); $m = (string)$f['mime']; ?>
+      <?php if ($opts): ?><div class="cl-opt-tag"><?= option_letter($fi) ?></div><?php endif; ?>
       <?php if (str_starts_with($m, 'image/')): ?><img src="<?= h($src) ?>" alt="Artwork: <?= h($f['name']) ?>">
       <?php elseif (str_starts_with($m, 'video/')): ?><?= video_player_html($f, $src) ?>
       <?php else: ?><a class="file-chip light" href="<?= h($src) ?>" target="_blank" rel="noopener"><?= icon('clip') ?>Open <?= h($f['name']) ?></a><?php endif; ?>
@@ -289,6 +301,11 @@ header('Referrer-Policy: no-referrer');
     <details class="approve-panel" id="approvePanel">
       <summary class="btn ok big"><?= icon('ok', 20) ?>Approve as it is</summary>
       <div class="approve-confirm" role="group" aria-label="Confirm approval">
+        <?php if ($t && has_options($t) && count($files) > 1): ?>
+          <fieldset class="opt-pick"><legend><b>Which option do you want?</b></legend>
+            <?php foreach ($files as $fi => $f): ?><label><input type="radio" name="option" value="<?= (int)$f['id'] ?>"<?= (int)post('option') === (int)$f['id'] ? ' checked' : '' ?>> <?= option_letter($fi) ?></label><?php endforeach; ?>
+          </fieldset>
+        <?php endif; ?>
         <p><b>Approve version <?= (int)$a['version'] ?> as it is?</b><br><span class="muted small">The team will go ahead and <?= $t && (int)$t['is_print'] === 1 ? 'prepare it for print' : 'schedule it' ?>.</span></p>
         <div class="approve-acts"><button class="btn ok big" name="decision" value="approve" id="btnApprove"><?= icon('ok', 20) ?>Yes, approve it</button><button type="button" class="btn big" data-approve-cancel>Not yet</button></div>
       </div>

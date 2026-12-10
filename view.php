@@ -38,7 +38,8 @@ header('Referrer-Policy: no-referrer');
     <script src="<?= h(asset('slider.js')) ?>"></script>
   <?php else: ?>
     <div class="cl-art">
-      <?php foreach ($files as $f): $s = $src($f); $m = (string)$f['mime']; ?>
+      <?php $opts = has_options($t) && count($files) > 1; foreach ($files as $fi => $f): $s = $src($f); $m = (string)$f['mime']; ?>
+        <?php if ($opts): ?><div class="cl-opt-tag"><?= option_letter($fi) ?></div><?php endif; ?>
         <?php if (str_starts_with($m, 'image/')): ?><img src="<?= h($s) ?>" alt="<?= h($f['name']) ?>">
         <?php elseif (str_starts_with($m, 'video/')): ?><?= video_player_html($f, $s) ?>
         <?php else: ?><a class="file-chip light" href="<?= h($s) ?>" target="_blank" rel="noopener"><?= icon('clip') ?>Open <?= h($f['name']) ?></a><?php endif; ?>
