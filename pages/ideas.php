@@ -52,6 +52,19 @@ if (is_post()) {
                     if (isset($in['execution'])) $w['concepts'][$k]['execution'] = array_values(array_filter(array_map('trim', preg_split('/\R/', (string)$in['execution']))));
                 }
                 $w['concepts'] = array_values((array)($w['concepts'] ?? []));
+                $cin = (array)($_POST['camp'] ?? []);
+                if ($cin) {
+                    $cp = (array)($w['campaign'] ?? []);
+                    foreach (['name', 'objective', 'audience', 'key_message', 'tone'] as $f) $cp[$f] = mb_substr(trim((string)($cin[$f] ?? '')), 0, 2000);
+                    foreach (['platforms', 'deliverables', 'kpis', 'next_steps'] as $f) $cp[$f] = idea_lines((string)($cin[$f] ?? ''));
+                    $ph = [];
+                    foreach ((array)($cin['phases'] ?? []) as $p) {
+                        $p = (array)$p; if (!empty($p['remove']) || trim((string)($p['name'] ?? '')) === '') continue;
+                        $ph[] = ['name' => mb_substr(trim((string)$p['name']), 0, 200), 'timing' => mb_substr(trim((string)($p['timing'] ?? '')), 0, 200), 'focus' => mb_substr(trim((string)($p['focus'] ?? '')), 0, 1000), 'activities' => idea_lines((string)($p['activities'] ?? ''))];
+                    }
+                    $cp['phases'] = $ph; $w['campaign'] = $cp;
+                }
+                $w['show_ideas'] = post('show_ideas') === '1' ? 1 : 0;
                 q('UPDATE idea_boards SET write_up = ? WHERE id = ?', [json_encode($w, JSON_UNESCAPED_UNICODE), $b['id']]);
                 flash('Saved.'); redirect(url('ideas', ['id' => $b['id'], 'tab' => 'short']));
             } elseif ($do === 'delete_board') {
@@ -138,7 +151,7 @@ if ($b) {
   <?php if (!$short): ?><p class="muted">Nothing shortlisted yet. Go to the mood board and press the star on the ideas you like.</p>
   <?php else: ?><div class="short-grid"><?php foreach ($short as $i): $j = idea_json($i, $u, $b); ?>
     <div class="short-card" style="--c:<?= h($j['color']) ?>"><?php if ($j['thumb']): ?><img src="<?= h($j['thumb']) ?>" alt="" loading="lazy" onerror="this.remove()"><?php endif; ?>
-      <b><?= h($j['title'] ?: ($j['kind'] === 'link' ? $j['host'] : 'Idea')) ?></b><?php if ($j['body']): ?><span><?= h(mb_strimwidth($j['body'], 0, 160, '…')) ?></span><?php endif; ?>
+      <b><?= h($j['title'] ?: ($j['kind'] === 'link' ? $j['host'] : 'Idea')) ?></b><?php if ($j['body']): ?><span class="short-body"><?= h($j['body']) ?></span><?php endif; ?>
       <?php if ($j['url']): ?><a href="<?= h($j['url']) ?>" target="_blank" rel="noopener"><?= h($j['host']) ?></a><?php endif; ?><small>by <?= h($j['by']) ?></small></div>
   <?php endforeach; ?></div>
   <form method="post" class="actions" data-busy="<?= h(ai_name()) ?> is writing it up… about a minute"><?= csrf_field() ?><input type="hidden" name="do" value="write_up">
@@ -151,6 +164,30 @@ if ($b) {
   <div class="pc-head"><h2>Client write-up</h2><p class="muted small">Written by <?= h(ai_name()) ?> <?= h(ago($b['write_up_at'])) ?>. Change anything, save, then download the PDF.</p></div>
   <div class="field"><label>Deck title</label><input name="deck_title" value="<?= h((string)($w['deck_title'] ?? '')) ?>"></div>
   <div class="field"><label>Intro</label><textarea name="intro" rows="3"><?= h((string)($w['intro'] ?? '')) ?></textarea></div>
+  <?php if (!empty($w['missed'])): ?><p class="warn-note small"><?= count($w['missed']) ?> starred idea<?= count($w['missed']) > 1 ? 's weren\'t' : ' wasn\'t' ?> used in any concept. <?= $w['show_ideas'] ?? 1 ? 'They still appear in full at the end of the PDF.' : '' ?> Press "Write it up again" if you want them worked in.</p><?php endif; ?>
+  <?php $cp = (array)($w['campaign'] ?? []); $ln = fn($k) => h(implode("\n", (array)($cp[$k] ?? []))); ?>
+  <fieldset class="concept-edit camp-edit"><legend>Campaign</legend>
+    <div class="field"><label>Campaign name</label><input name="camp[name]" value="<?= h((string)($cp['name'] ?? '')) ?>"></div>
+    <div class="grid2">
+      <div class="field"><label>Objective</label><textarea name="camp[objective]" rows="3"><?= h((string)($cp['objective'] ?? '')) ?></textarea></div>
+      <div class="field"><label>Audience</label><textarea name="camp[audience]" rows="3"><?= h((string)($cp['audience'] ?? '')) ?></textarea></div>
+      <div class="field"><label>Key message</label><textarea name="camp[key_message]" rows="2"><?= h((string)($cp['key_message'] ?? '')) ?></textarea></div>
+      <div class="field"><label>Tone</label><textarea name="camp[tone]" rows="2"><?= h((string)($cp['tone'] ?? '')) ?></textarea></div>
+      <div class="field"><label>Platforms (one per line)</label><textarea name="camp[platforms]" rows="3"><?= $ln('platforms') ?></textarea></div>
+      <div class="field"><label>Deliverables (one per line)</label><textarea name="camp[deliverables]" rows="3"><?= $ln('deliverables') ?></textarea></div>
+      <div class="field"><label>How we'll measure it (one per line)</label><textarea name="camp[kpis]" rows="3"><?= $ln('kpis') ?></textarea></div>
+      <div class="field"><label>Next steps (one per line)</label><textarea name="camp[next_steps]" rows="3"><?= $ln('next_steps') ?></textarea></div>
+    </div>
+    <?php $phs = array_values((array)($cp['phases'] ?? [])); $phs[] = ['name' => '', 'timing' => '', 'focus' => '', 'activities' => []]; foreach ($phs as $pk => $p): $blank = ($p['name'] ?? '') === ''; ?>
+      <div class="phase-edit<?= $blank ? ' blank' : '' ?>"><b class="small"><?= $blank ? 'Add a phase' : 'Phase ' . ($pk + 1) ?></b>
+        <div class="grid2"><div class="field"><label>Name</label><input name="camp[phases][<?= $pk ?>][name]" value="<?= h((string)$p['name']) ?>" placeholder="e.g. Tease"></div>
+        <div class="field"><label>When</label><input name="camp[phases][<?= $pk ?>][timing]" value="<?= h((string)($p['timing'] ?? '')) ?>" placeholder="e.g. Month 1"></div></div>
+        <div class="field"><label>Focus</label><input name="camp[phases][<?= $pk ?>][focus]" value="<?= h((string)($p['focus'] ?? '')) ?>"></div>
+        <div class="field"><label>What happens (one per line)</label><textarea name="camp[phases][<?= $pk ?>][activities]" rows="3"><?= h(implode("\n", (array)($p['activities'] ?? []))) ?></textarea></div>
+        <?php if (!$blank): ?><label class="check small"><input type="checkbox" name="camp[phases][<?= $pk ?>][remove]" value="1"> Remove this phase</label><?php endif; ?>
+      </div>
+    <?php endforeach; ?>
+  </fieldset>
   <?php foreach ((array)($w['concepts'] ?? []) as $k => $c): ?>
     <fieldset class="concept-edit"><legend>Concept <?= $k + 1 ?></legend>
       <div class="field"><label>Title</label><input name="c[<?= $k ?>][title]" value="<?= h((string)$c['title']) ?>"></div>
@@ -162,6 +199,7 @@ if ($b) {
       <label class="check small"><input type="checkbox" name="c[<?= $k ?>][remove]" value="1"> Leave this concept out</label>
     </fieldset>
   <?php endforeach; ?>
+  <label class="check"><input type="checkbox" name="show_ideas" value="1"<?= ($w['show_ideas'] ?? 1) ? ' checked' : '' ?>> Show every starred idea in full at the end of the PDF</label>
   <div class="actions sticky-actions"><button class="btn">Save changes</button><a class="btn pri" href="<?= h(url('ideas', ['id' => $b['id'], 'print' => 1])) ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?>Download PDF for the client</a></div>
 </form>
 <?php endif; ?>

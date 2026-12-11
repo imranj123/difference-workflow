@@ -82,15 +82,25 @@ function idea_write_up(array $b, array $u): array {
     }
     $system = "You are a creative strategist at " . cfg('agency', 'a digital marketing agency') . " in Sri Lanka. The team ran an internal ideation for a client brief and shortlisted the ideas below. "
         . "Turn them into a short, polished set of creative concepts to present to the client. Merge ideas that belong together; keep the team's thinking, don't invent facts, prices or promises. "
-        . "Plain, confident English a client can read in a minute per concept. Each concept lists which idea ids it came from (use them so the deck can show their pictures).";
+        . "Plain, confident English a client can read in a minute per concept. Each concept lists which idea ids it came from (use them so the deck can show their pictures). "
+        . "EVERY shortlisted idea must appear in at least one concept's idea_ids: the team starred them on purpose, so don't drop any. If an idea doesn't fit a concept, fold it into the closest one as an execution point. "
+        . "Also write the campaign around the concepts: a campaign name, the objective, the audience, the key message, the tone, the platforms, the phases (use the timing in the brief, e.g. Month 1, 2, 3; otherwise a sensible launch, build and close), "
+        . "the deliverables (posts, reels, stories, print, events — with rough quantities only when the brief or ideas give them), how success will be measured, and next steps for the client. Keep each item short and specific to this brief.";
     $concept = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
         'title' => ['type' => 'string'], 'big_idea' => ['type' => 'string'], 'description' => ['type' => 'string'],
         'execution' => ['type' => 'array', 'items' => ['type' => 'string']], 'sample_caption' => ['type' => ['string', 'null']],
         'why_it_works' => ['type' => 'string'], 'idea_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
     ]];
     $concept['required'] = array_keys($concept['properties']);
-    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['deck_title', 'intro', 'concepts'], 'properties' => [
-        'deck_title' => ['type' => 'string'], 'intro' => ['type' => 'string'], 'concepts' => ['type' => 'array', 'items' => $concept],
+    $strs = ['type' => 'array', 'items' => ['type' => 'string']];
+    $phase = ['type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'timing', 'focus', 'activities'], 'properties' => [
+        'name' => ['type' => 'string'], 'timing' => ['type' => 'string'], 'focus' => ['type' => 'string'], 'activities' => $strs]];
+    $campaign = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+        'name' => ['type' => 'string'], 'objective' => ['type' => 'string'], 'audience' => ['type' => 'string'], 'key_message' => ['type' => 'string'], 'tone' => ['type' => 'string'],
+        'platforms' => $strs, 'phases' => ['type' => 'array', 'items' => $phase], 'deliverables' => $strs, 'kpis' => $strs, 'next_steps' => $strs]];
+    $campaign['required'] = array_keys($campaign['properties']);
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['deck_title', 'intro', 'campaign', 'concepts'], 'properties' => [
+        'deck_title' => ['type' => 'string'], 'intro' => ['type' => 'string'], 'campaign' => $campaign, 'concepts' => ['type' => 'array', 'items' => $concept],
     ]];
     $userText = "Client: " . ($b['brand_name'] ?: 'not set') . "\nProject: {$b['title']}\nBrief:\n\"\"\"\n" . trim((string)$b['brief']) . "\n\"\"\"\n\nShortlisted ideas:\n" . implode("\n", $lines);
     if (ai_provider() === 'openai') {
@@ -114,6 +124,9 @@ function idea_write_up(array $b, array $u): array {
         foreach ((array)($r['json']['content'] ?? []) as $cc) if (($cc['type'] ?? '') === 'tool_use') $res = (array)($cc['input'] ?? []);
     }
     if (!is_array($res) || empty($res['concepts'])) throw new RuntimeException(ai_name() . ' did not give an answer. Try again.');
+    $res['show_ideas'] = 1; // the deck ends with every starred idea in full
+    $used = []; foreach ($res['concepts'] as $c) foreach ((array)($c['idea_ids'] ?? []) as $x) $used[(int)$x] = 1;
+    $res['missed'] = array_values(array_filter(array_map(fn($i) => (int)$i['id'], $short), fn($id) => empty($used[$id])));
     q('UPDATE idea_boards SET write_up = ?, write_up_at = NOW() WHERE id = ?', [json_encode($res, JSON_UNESCAPED_UNICODE), $b['id']]);
     return $res;
 }
@@ -172,3 +185,6 @@ function brief_refs_html(array $b): string {
     if ($r['links']) { $h .= '<ul class="brief-links">'; foreach ($r['links'] as $l) $h .= '<li><a href="' . h($l) . '" target="_blank" rel="noopener noreferrer">' . h(preg_replace('~^https?://(www\.)?~', '', $l)) . '</a></li>'; $h .= '</ul>'; }
     return $h . '</div>';
 }
+
+// Editing the campaign part of a write-up: lists are one item per line; phases are one block each.
+function idea_lines(string $v): array { return array_values(array_filter(array_map(fn($x) => trim(preg_replace('/^[-•*]\s*/u', '', $x)), preg_split('/\R/', $v)), 'strlen')); }
