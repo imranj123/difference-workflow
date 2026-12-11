@@ -822,3 +822,12 @@ document.addEventListener('change', async e => {
   }
   inp.files = dt.files;
 });
+
+// Text boxes that grow with their text (ideation write-up)
+(() => {
+  const fit = (t) => { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
+  const all = () => document.querySelectorAll('.writeup textarea, textarea[data-grow]');
+  document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('.writeup textarea, textarea[data-grow]')) fit(e.target); });
+  document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details')) e.target.querySelectorAll('textarea').forEach(fit); }, true);
+  window.addEventListener('load', () => all().forEach(fit));
+})();

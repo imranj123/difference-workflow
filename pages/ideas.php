@@ -173,11 +173,15 @@ if ($b) {
 <?php if ($w): ?>
 <form method="post" class="card pc writeup"><?= csrf_field() ?><input type="hidden" name="do" value="save_write_up">
   <div class="pc-head"><h2>Client write-up</h2><p class="muted small">Written by <?= h(ai_name()) ?> <?= h(ago($b['write_up_at'])) ?>. Change anything, save, then download the PDF.</p></div>
-  <div class="field"><label>Deck title</label><input name="deck_title" value="<?= h((string)($w['deck_title'] ?? '')) ?>"></div>
-  <div class="field"><label>Intro</label><textarea name="intro" rows="3"><?= h((string)($w['intro'] ?? '')) ?></textarea></div>
+  <nav class="wu-nav" aria-label="Write-up sections"><a href="#wu-ov">Overview</a><a href="#wu-camp">Campaign</a><a href="#wu-phases">Phases</a><a href="#wu-con">Concepts · <?= count((array)($w['concepts'] ?? [])) ?></a><a href="#wu-plan">Content plan · <?= count((array)($w['content'] ?? [])) ?></a></nav>
+  <section class="wu-sec wu-ov" id="wu-ov"><h3 class="wu-title"><span class="wu-ic"><?= icon('spark', 16) ?></span>Overview</h3>
+  <div class="field"><label>Deck title</label><input class="wu-big" name="deck_title" value="<?= h((string)($w['deck_title'] ?? '')) ?>"></div>
+  <div class="field"><label>Intro</label><textarea name="intro" rows="3" data-grow><?= h((string)($w['intro'] ?? '')) ?></textarea></div>
+  </section>
   <?php if (!empty($w['missed'])): ?><p class="warn-note small"><?= count($w['missed']) ?> starred idea<?= count($w['missed']) > 1 ? 's weren\'t' : ' wasn\'t' ?> used in any concept. <?= $w['show_ideas'] ?? 1 ? 'They still appear in full at the end of the PDF.' : '' ?> Press "Write it up again" if you want them worked in.</p><?php endif; ?>
   <?php $cp = (array)($w['campaign'] ?? []); $ln = fn($k) => h(implode("\n", (array)($cp[$k] ?? []))); ?>
-  <fieldset class="concept-edit camp-edit"><legend>Campaign</legend>
+  <section class="wu-sec wu-camp" id="wu-camp"><h3 class="wu-title"><span class="wu-ic"><?= icon('flag', 16) ?></span>Campaign</h3>
+  <div class="camp-edit">
     <div class="field"><label>Campaign name</label><input name="camp[name]" value="<?= h((string)($cp['name'] ?? '')) ?>"></div>
     <div class="grid2">
       <div class="field"><label>Objective</label><textarea name="camp[objective]" rows="3"><?= h((string)($cp['objective'] ?? '')) ?></textarea></div>
@@ -189,6 +193,8 @@ if ($b) {
       <div class="field"><label>How we'll measure it (one per line)</label><textarea name="camp[kpis]" rows="3"><?= $ln('kpis') ?></textarea></div>
       <div class="field"><label>Next steps (one per line)</label><textarea name="camp[next_steps]" rows="3"><?= $ln('next_steps') ?></textarea></div>
     </div>
+    </div></section>
+  <section class="wu-sec wu-phases" id="wu-phases"><h3 class="wu-title"><span class="wu-ic"><?= icon('calendar', 16) ?></span>Phases</h3><div class="phase-row">
     <?php $phs = array_values((array)($cp['phases'] ?? [])); $phs[] = ['name' => '', 'timing' => '', 'focus' => '', 'activities' => []]; foreach ($phs as $pk => $p): $blank = ($p['name'] ?? '') === ''; ?>
       <div class="phase-edit<?= $blank ? ' blank' : '' ?>"><b class="small"><?= $blank ? 'Add a phase' : 'Phase ' . ($pk + 1) ?></b>
         <div class="grid2"><div class="field"><label>Name</label><input name="camp[phases][<?= $pk ?>][name]" value="<?= h((string)$p['name']) ?>" placeholder="e.g. Tease"></div>
@@ -198,9 +204,10 @@ if ($b) {
         <?php if (!$blank): ?><label class="check small"><input type="checkbox" name="camp[phases][<?= $pk ?>][remove]" value="1"> Remove this phase</label><?php endif; ?>
       </div>
     <?php endforeach; ?>
-  </fieldset>
+  </div></section>
+  <section class="wu-sec wu-con" id="wu-con"><h3 class="wu-title"><span class="wu-ic"><?= icon('bulb', 16) ?></span>Concepts</h3>
   <?php foreach ((array)($w['concepts'] ?? []) as $k => $c): ?>
-    <fieldset class="concept-edit"><legend>Concept <?= $k + 1 ?></legend>
+    <fieldset class="concept-edit con-card"><legend><span class="con-n"><?= $k + 1 ?></span><?= h((string)$c['title']) ?: 'Concept' ?></legend>
       <div class="field"><label>Title</label><input name="c[<?= $k ?>][title]" value="<?= h((string)$c['title']) ?>"></div>
       <div class="field"><label>Big idea</label><textarea name="c[<?= $k ?>][big_idea]" rows="2"><?= h((string)$c['big_idea']) ?></textarea></div>
       <div class="field"><label>Description</label><textarea name="c[<?= $k ?>][description]" rows="4"><?= h((string)$c['description']) ?></textarea></div>
@@ -212,7 +219,8 @@ if ($b) {
     </fieldset>
   <?php endforeach; ?>
   <?php $pcs = array_values((array)($w['content'] ?? [])); $pcs[] = ['format' => 'Reel', 'title' => '', 'phase' => '', 'concept' => '', 'hook' => '', 'visuals' => [], 'script' => '', 'caption' => '', 'reference_links' => [], 'idea_ids' => []]; ?>
-  <h3 class="wu-h">Content plan · <?= count($pcs) - 1 ?> pieces</h3>
+  </section>
+  <section class="wu-sec wu-plan" id="wu-plan"><h3 class="wu-title"><span class="wu-ic"><?= icon('play', 16) ?></span>Content plan <span class="muted small">· <?= count($pcs) - 1 ?> pieces · tap one to open</span></h3>
   <?php foreach ($pcs as $k => $p): $blank = ($p['title'] ?? '') === ''; ?>
     <details class="concept-edit piece-edit<?= $blank ? ' blank' : '' ?>"<?= $blank ? '' : '' ?>>
       <summary><span class="n-tag t-<?= ['Reel' => 'purple', 'Story' => 'amber', 'Carousel' => 'blue'][$p['format']] ?? 'green' ?>"><?= h($blank ? 'New' : (string)$p['format']) ?></span><b><?= $blank ? 'Add a piece' : h((string)$p['title']) ?></b><?php if (!$blank && $p['phase']): ?><span class="muted small"> · <?= h((string)$p['phase']) ?></span><?php endif; ?></summary>
@@ -231,6 +239,7 @@ if ($b) {
       <?php if (!$blank): ?><label class="check small"><input type="checkbox" name="pc[<?= $k ?>][remove]" value="1"> Leave this piece out</label><?php endif; ?>
     </details>
   <?php endforeach; ?>
+  </section>
   <label class="check"><input type="checkbox" name="show_ideas" value="1"<?= ($w['show_ideas'] ?? 1) ? ' checked' : '' ?>> Show every starred idea in full at the end of the PDF</label>
   <div class="actions sticky-actions"><button class="btn">Save changes</button><a class="btn pri" href="<?= h(url('ideas', ['id' => $b['id'], 'print' => 1])) ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?>Download PDF for the client</a></div>
 </form>
