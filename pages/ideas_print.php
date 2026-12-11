@@ -74,6 +74,19 @@ html,body{margin:0;background:#3a3a3a;font-family:Arial,Helvetica,sans-serif;-we
 .icard p{font:15.5px/1.5 Arial,sans-serif;color:#333;margin:0;white-space:pre-line}
 .icard a{font:13px Arial,sans-serif;color:#4285F4;word-break:break-all}
 .icard small{font:12px Arial,sans-serif;color:#888}
+.piece{padding:34px 44px;display:flex;gap:30px;background:#fff}
+.piece .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.fmt{align-self:flex-start;font:700 14px Arial,sans-serif;padding:4px 12px;color:#000;background:#ccff00}
+.piece h2{margin:0;font:800 30px/1.15 Montserrat,Arial,sans-serif;color:#111}
+.piece .meta{font:14px Arial,sans-serif;color:#666;margin:0}
+.piece .hook{font:700 18px/1.4 Arial,sans-serif;color:#111;border-left:5px solid #ccff00;padding-left:12px;margin:0}
+.piece ol{margin:0;padding-left:22px;font:15px/1.5 Arial,sans-serif;color:#222}
+.piece .scr{font:15px/1.5 Arial,sans-serif;color:#222;margin:0;white-space:pre-line}
+.refs{font:13.5px/1.5 Arial,sans-serif;margin:0;padding-left:18px}
+.refs a{color:#4285F4;word-break:break-all}
+.piece .pics{flex:0 0 360px}
+.piece .pics img{height:170px}
+.piece .pics.one img{height:520px}
 .end{background:#000 url('<?= h($assets) ?>cal-end.jpg') center/cover no-repeat}
 </style></head><body>
 <div class="bar"><button type="button" onclick="print()">Save as PDF</button><span>In the print window choose "Save as PDF". Layout: landscape, margins none, background graphics on.</span></div>
@@ -112,6 +125,24 @@ html,body{margin:0;background:#3a3a3a;font-family:Arial,Helvetica,sans-serif;-we
     <?php if (!empty($c['execution'])): ?><span class="lbl">How we'd do it</span><ul><?php foreach ((array)$c['execution'] as $e): ?><li><?= h((string)$e) ?></li><?php endforeach; ?></ul><?php endif; ?>
     <?php if (!empty($c['sample_caption'])): ?><span class="lbl">Sample caption</span><p class="cap"><?= h((string)$c['sample_caption']) ?></p><?php endif; ?>
     <?php if (!empty($c['why_it_works'])): ?><span class="lbl">Why it works</span><p class="why"><?= h((string)$c['why_it_works']) ?></p><?php endif; ?>
+    <?php if (!empty($c['reference_links'])): ?><span class="lbl">References</span><ul class="refs"><?php foreach ((array)$c['reference_links'] as $l): ?><li><a href="<?= h((string)$l) ?>"><?= h((string)$l) ?></a></li><?php endforeach; ?></ul><?php endif; ?>
+  </div>
+  <?php if ($imgs): ?><div class="pics<?= count($imgs) === 1 ? ' one' : '' ?>"><?php foreach ($imgs as $src): ?><img src="<?= h($src) ?>" alt="" onerror="this.remove()"><?php endforeach; ?></div><?php endif; ?>
+</section>
+<?php endforeach; ?>
+<?php $plan = array_values((array)($w['content'] ?? [])); if ($plan): ?>
+<section class="slide intro"><h2>The content plan</h2><p><?= count($plan) ?> pieces across the campaign.</p>
+  <ol><?php foreach ($plan as $p): ?><li><?= h((string)$p['format']) ?>: <?= h((string)$p['title']) ?><?= $p['phase'] ? ' <span style="color:#fff;opacity:.6;font-weight:400">· ' . h((string)$p['phase']) . '</span>' : '' ?></li><?php endforeach; ?></ol></section>
+<?php endif; ?>
+<?php foreach ($plan as $n => $p): $imgs = array_slice(array_values(array_filter(array_map(fn($x) => $pics[(int)$x] ?? null, (array)($p['idea_ids'] ?? [])))), 0, 4); ?>
+<section class="slide piece">
+  <div class="txt"><span class="fmt"><?= h((string)$p['format']) ?> <?= $n + 1 ?></span><h2><?= h((string)$p['title']) ?></h2>
+    <?php if ($p['phase'] || $p['concept']): ?><p class="meta"><?= h(implode(' · ', array_filter([(string)$p['phase'], (string)$p['concept']]))) ?></p><?php endif; ?>
+    <?php if ($p['hook']): ?><span class="lbl">Hook</span><p class="hook"><?= h((string)$p['hook']) ?></p><?php endif; ?>
+    <?php if (!empty($p['visuals'])): ?><span class="lbl"><?= in_array($p['format'], ['Reel', 'Video', 'Story'], true) ? 'Shots' : 'What we see' ?></span><ol><?php foreach ((array)$p['visuals'] as $v): ?><li><?= h((string)$v) ?></li><?php endforeach; ?></ol><?php endif; ?>
+    <?php if ($p['script']): ?><span class="lbl">Voice-over / on-screen text</span><p class="scr"><?= h((string)$p['script']) ?></p><?php endif; ?>
+    <?php if ($p['caption']): ?><span class="lbl">Caption</span><p class="cap"><?= h((string)$p['caption']) ?></p><?php endif; ?>
+    <?php if (!empty($p['reference_links'])): ?><span class="lbl">References</span><ul class="refs"><?php foreach ((array)$p['reference_links'] as $l): ?><li><a href="<?= h((string)$l) ?>"><?= h((string)$l) ?></a></li><?php endforeach; ?></ul><?php endif; ?>
   </div>
   <?php if ($imgs): ?><div class="pics<?= count($imgs) === 1 ? ' one' : '' ?>"><?php foreach ($imgs as $src): ?><img src="<?= h($src) ?>" alt="" onerror="this.remove()"><?php endforeach; ?></div><?php endif; ?>
 </section>
@@ -132,7 +163,7 @@ html,body{margin:0;background:#3a3a3a;font-family:Arial,Helvetica,sans-serif;-we
 (() => { const t = document.getElementById('coverTitle'); let s = 64; while ((t.scrollHeight > 420 || t.scrollWidth > 760) && s > 34) { s -= 2; t.style.fontSize = s + 'px'; } })();
 // Long concepts: shrink the text a little so nothing is cut off
 document.querySelectorAll('.icard .in, .ph, .pgrid > div').forEach((x) => { let s = 1; const box = x.closest('.slide'); while (box.scrollHeight > 722 && s > 0.7) { s -= 0.05; x.style.zoom = s; } });
-document.querySelectorAll('.concept .txt').forEach((x) => { let s = 1; while (x.scrollHeight > x.clientHeight + 2 && s > 0.72) { s -= 0.04; x.style.zoom = s; } });
+document.querySelectorAll('.concept .txt, .piece .txt').forEach((x) => { let s = 1; while (x.scrollHeight > x.clientHeight + 2 && s > 0.72) { s -= 0.04; x.style.zoom = s; } });
 </script>
 </body></html>
 <?php exit;

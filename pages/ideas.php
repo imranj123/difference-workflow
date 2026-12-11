@@ -65,6 +65,17 @@ if (is_post()) {
                     $cp['phases'] = $ph; $w['campaign'] = $cp;
                 }
                 $w['show_ideas'] = post('show_ideas') === '1' ? 1 : 0;
+                foreach ((array)($w['concepts'] ?? []) as $k => $c) if (isset($_POST['c'][$k]['reference_links'])) $w['concepts'][$k]['reference_links'] = idea_lines((string)$_POST['c'][$k]['reference_links']);
+                if (isset($_POST['pc'])) {
+                    $out = [];
+                    foreach ((array)$_POST['pc'] as $p) {
+                        $p = (array)$p; if (!empty($p['remove']) || trim((string)($p['title'] ?? '')) === '') continue;
+                        $out[] = ['format' => mb_substr(trim((string)($p['format'] ?? 'Post')), 0, 30), 'title' => mb_substr(trim((string)$p['title']), 0, 200), 'phase' => mb_substr(trim((string)($p['phase'] ?? '')), 0, 100),
+                            'concept' => mb_substr(trim((string)($p['concept'] ?? '')), 0, 200), 'hook' => mb_substr(trim((string)($p['hook'] ?? '')), 0, 1000), 'visuals' => idea_lines((string)($p['visuals'] ?? '')),
+                            'script' => mb_substr(trim((string)($p['script'] ?? '')), 0, 4000), 'caption' => mb_substr(trim((string)($p['caption'] ?? '')), 0, 4000), 'reference_links' => idea_lines((string)($p['reference_links'] ?? '')), 'idea_ids' => array_map('intval', array_filter(explode(',', (string)($p['idea_ids'] ?? ''))))];
+                    }
+                    $w['content'] = $out;
+                }
                 q('UPDATE idea_boards SET write_up = ? WHERE id = ?', [json_encode($w, JSON_UNESCAPED_UNICODE), $b['id']]);
                 flash('Saved.'); redirect(url('ideas', ['id' => $b['id'], 'tab' => 'short']));
             } elseif ($do === 'delete_board') {
@@ -196,8 +207,29 @@ if ($b) {
       <div class="field"><label>How we'd do it (one per line)</label><textarea name="c[<?= $k ?>][execution]" rows="3"><?= h(implode("\n", (array)$c['execution'])) ?></textarea></div>
       <div class="field"><label>Sample caption</label><textarea name="c[<?= $k ?>][sample_caption]" rows="2"><?= h((string)($c['sample_caption'] ?? '')) ?></textarea></div>
       <div class="field"><label>Why it works</label><textarea name="c[<?= $k ?>][why_it_works]" rows="2"><?= h((string)$c['why_it_works']) ?></textarea></div>
+      <div class="field"><label>Reference links (one per line)</label><textarea name="c[<?= $k ?>][reference_links]" rows="2"><?= h(implode("\n", (array)($c['reference_links'] ?? []))) ?></textarea></div>
       <label class="check small"><input type="checkbox" name="c[<?= $k ?>][remove]" value="1"> Leave this concept out</label>
     </fieldset>
+  <?php endforeach; ?>
+  <?php $pcs = array_values((array)($w['content'] ?? [])); $pcs[] = ['format' => 'Reel', 'title' => '', 'phase' => '', 'concept' => '', 'hook' => '', 'visuals' => [], 'script' => '', 'caption' => '', 'reference_links' => [], 'idea_ids' => []]; ?>
+  <h3 class="wu-h">Content plan · <?= count($pcs) - 1 ?> pieces</h3>
+  <?php foreach ($pcs as $k => $p): $blank = ($p['title'] ?? '') === ''; ?>
+    <details class="concept-edit piece-edit<?= $blank ? ' blank' : '' ?>"<?= $blank ? '' : '' ?>>
+      <summary><span class="n-tag t-<?= ['Reel' => 'purple', 'Story' => 'amber', 'Carousel' => 'blue'][$p['format']] ?? 'green' ?>"><?= h($blank ? 'New' : (string)$p['format']) ?></span><b><?= $blank ? 'Add a piece' : h((string)$p['title']) ?></b><?php if (!$blank && $p['phase']): ?><span class="muted small"> · <?= h((string)$p['phase']) ?></span><?php endif; ?></summary>
+      <input type="hidden" name="pc[<?= $k ?>][idea_ids]" value="<?= h(implode(',', (array)($p['idea_ids'] ?? []))) ?>">
+      <div class="grid3">
+        <div class="field"><label>Format</label><select name="pc[<?= $k ?>][format]"><?php foreach (['Reel', 'Post', 'Carousel', 'Story', 'Video', 'Other'] as $f): ?><option<?= $f === $p['format'] ? ' selected' : '' ?>><?= $f ?></option><?php endforeach; ?></select></div>
+        <div class="field"><label>Phase</label><input name="pc[<?= $k ?>][phase]" value="<?= h((string)$p['phase']) ?>" placeholder="e.g. Month 1 · Tease"></div>
+        <div class="field"><label>Concept</label><input name="pc[<?= $k ?>][concept]" value="<?= h((string)$p['concept']) ?>"></div>
+      </div>
+      <div class="field"><label>Title</label><input name="pc[<?= $k ?>][title]" value="<?= h((string)$p['title']) ?>"></div>
+      <div class="field"><label>Hook (first 3 seconds / headline)</label><textarea name="pc[<?= $k ?>][hook]" rows="2"><?= h((string)$p['hook']) ?></textarea></div>
+      <div class="field"><label>What we see (shot by shot / slide by slide, one per line)</label><textarea name="pc[<?= $k ?>][visuals]" rows="5"><?= h(implode("\n", (array)$p['visuals'])) ?></textarea></div>
+      <div class="field"><label>Voice-over / on-screen text</label><textarea name="pc[<?= $k ?>][script]" rows="3"><?= h((string)$p['script']) ?></textarea></div>
+      <div class="field"><label>Caption</label><textarea name="pc[<?= $k ?>][caption]" rows="3"><?= h((string)$p['caption']) ?></textarea></div>
+      <div class="field"><label>Reference links (one per line)</label><textarea name="pc[<?= $k ?>][reference_links]" rows="2"><?= h(implode("\n", (array)$p['reference_links'])) ?></textarea></div>
+      <?php if (!$blank): ?><label class="check small"><input type="checkbox" name="pc[<?= $k ?>][remove]" value="1"> Leave this piece out</label><?php endif; ?>
+    </details>
   <?php endforeach; ?>
   <label class="check"><input type="checkbox" name="show_ideas" value="1"<?= ($w['show_ideas'] ?? 1) ? ' checked' : '' ?>> Show every starred idea in full at the end of the PDF</label>
   <div class="actions sticky-actions"><button class="btn">Save changes</button><a class="btn pri" href="<?= h(url('ideas', ['id' => $b['id'], 'print' => 1])) ?>" target="_blank" rel="noopener"><?= icon('download', 16) ?>Download PDF for the client</a></div>

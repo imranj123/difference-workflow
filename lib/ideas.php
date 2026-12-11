@@ -85,12 +85,22 @@ function idea_write_up(array $b, array $u): array {
         . "Plain, confident English a client can read in a minute per concept. Each concept lists which idea ids it came from (use them so the deck can show their pictures). "
         . "EVERY shortlisted idea must appear in at least one concept's idea_ids: the team starred them on purpose, so don't drop any. If an idea doesn't fit a concept, fold it into the closest one as an execution point. "
         . "Also write the campaign around the concepts: a campaign name, the objective, the audience, the key message, the tone, the platforms, the phases (use the timing in the brief, e.g. Month 1, 2, 3; otherwise a sensible launch, build and close), "
-        . "the deliverables (posts, reels, stories, print, events — with rough quantities only when the brief or ideas give them), how success will be measured, and next steps for the client. Keep each item short and specific to this brief.";
+        . "the deliverables (posts, reels, stories, print, events — with rough quantities only when the brief or ideas give them), how success will be measured, and next steps for the client. Keep each item short and specific to this brief. "
+        . "Then go into detail with a content plan: 8 to 15 ready-to-brief pieces (reels, posts, carousels, stories) that bring the concepts to life across the phases. "
+        . "For each piece give the format, a working title, the phase, the hook (first 3 seconds or headline), what we see (for reels, the shots in order; for posts and carousels, the visual and the text on each slide), the voice-over or on-screen text, a ready caption, and the reference links from the ideas or brief that inspired it (copy the exact URLs given, never invent links). "
+        . "Every link the team added should appear on at least one piece or concept.";
     $concept = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
         'title' => ['type' => 'string'], 'big_idea' => ['type' => 'string'], 'description' => ['type' => 'string'],
         'execution' => ['type' => 'array', 'items' => ['type' => 'string']], 'sample_caption' => ['type' => ['string', 'null']],
         'why_it_works' => ['type' => 'string'], 'idea_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+        'reference_links' => ['type' => 'array', 'items' => ['type' => 'string']],
     ]];
+    $piece = ['type' => 'object', 'additionalProperties' => false, 'properties' => [
+        'format' => ['type' => 'string', 'enum' => ['Reel', 'Post', 'Carousel', 'Story', 'Video', 'Other']], 'title' => ['type' => 'string'], 'phase' => ['type' => 'string'],
+        'concept' => ['type' => 'string'], 'hook' => ['type' => 'string'], 'visuals' => ['type' => 'array', 'items' => ['type' => 'string']],
+        'script' => ['type' => 'string'], 'caption' => ['type' => 'string'], 'reference_links' => ['type' => 'array', 'items' => ['type' => 'string']],
+        'idea_ids' => ['type' => 'array', 'items' => ['type' => 'integer']]]];
+    $piece['required'] = array_keys($piece['properties']);
     $concept['required'] = array_keys($concept['properties']);
     $strs = ['type' => 'array', 'items' => ['type' => 'string']];
     $phase = ['type' => 'object', 'additionalProperties' => false, 'required' => ['name', 'timing', 'focus', 'activities'], 'properties' => [
@@ -99,16 +109,18 @@ function idea_write_up(array $b, array $u): array {
         'name' => ['type' => 'string'], 'objective' => ['type' => 'string'], 'audience' => ['type' => 'string'], 'key_message' => ['type' => 'string'], 'tone' => ['type' => 'string'],
         'platforms' => $strs, 'phases' => ['type' => 'array', 'items' => $phase], 'deliverables' => $strs, 'kpis' => $strs, 'next_steps' => $strs]];
     $campaign['required'] = array_keys($campaign['properties']);
-    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['deck_title', 'intro', 'campaign', 'concepts'], 'properties' => [
+    $schema = ['type' => 'object', 'additionalProperties' => false, 'required' => ['deck_title', 'intro', 'campaign', 'concepts', 'content'], 'properties' => [
         'deck_title' => ['type' => 'string'], 'intro' => ['type' => 'string'], 'campaign' => $campaign, 'concepts' => ['type' => 'array', 'items' => $concept],
+        'content' => ['type' => 'array', 'items' => $piece],
     ]];
-    $userText = "Client: " . ($b['brand_name'] ?: 'not set') . "\nProject: {$b['title']}\nBrief:\n\"\"\"\n" . trim((string)$b['brief']) . "\n\"\"\"\n\nShortlisted ideas:\n" . implode("\n", $lines);
+    $bl = brief_refs($b)['links'];
+    $userText = "Client: " . ($b['brand_name'] ?: 'not set') . "\nProject: {$b['title']}\nBrief:\n\"\"\"\n" . trim((string)$b['brief']) . "\n\"\"\"\n" . ($bl ? "Reference links in the brief:\n- " . implode("\n- ", $bl) . "\n" : '') . "\nShortlisted ideas:\n" . implode("\n", $lines);
     if (ai_provider() === 'openai') {
         $content = [['type' => 'input_text', 'text' => $userText]];
         foreach ($pics as $p) { $content[] = ['type' => 'input_text', 'text' => 'Picture for idea id ' . $p['id'] . ':']; $content[] = ['type' => 'input_image', 'image_url' => 'data:image/jpeg;base64,' . $p['data']]; }
         $r = http_call('POST', rtrim((string)cfg('openai_base', 'https://api.openai.com'), '/') . '/v1/responses', ['Authorization: Bearer ' . cfg('openai_api_key'), 'Content-Type: application/json'],
             json_encode(['model' => ai_model(), 'instructions' => $system, 'input' => [['role' => 'user', 'content' => $content]],
-                'text' => ['format' => ['type' => 'json_schema', 'name' => 'concepts', 'strict' => true, 'schema' => $schema]], 'max_output_tokens' => 12000], JSON_UNESCAPED_UNICODE), false, 170);
+                'text' => ['format' => ['type' => 'json_schema', 'name' => 'concepts', 'strict' => true, 'schema' => $schema]], 'max_output_tokens' => 24000], JSON_UNESCAPED_UNICODE), false, 170);
         if ($r['code'] !== 200) throw new RuntimeException(ai_error_text($r, 'ChatGPT'));
         $out = '';
         foreach ((array)($r['json']['output'] ?? []) as $o) foreach ((array)($o['content'] ?? []) as $cc) if (($cc['type'] ?? '') === 'output_text') $out .= (string)$cc['text'];
@@ -117,13 +129,18 @@ function idea_write_up(array $b, array $u): array {
         $content = [['type' => 'text', 'text' => $userText]];
         foreach ($pics as $p) { $content[] = ['type' => 'text', 'text' => 'Picture for idea id ' . $p['id'] . ':']; $content[] = ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => 'image/jpeg', 'data' => $p['data']]]; }
         $r = http_call('POST', rtrim((string)cfg('anthropic_base', 'https://api.anthropic.com'), '/') . '/v1/messages', ['x-api-key: ' . cfg('anthropic_api_key'), 'anthropic-version: 2023-06-01', 'content-type: application/json'],
-            json_encode(['model' => ai_model(), 'max_tokens' => 12000, 'system' => $system, 'tools' => [['name' => 'concepts', 'description' => 'Save the concepts', 'input_schema' => $schema]],
+            json_encode(['model' => ai_model(), 'max_tokens' => 24000, 'system' => $system, 'tools' => [['name' => 'concepts', 'description' => 'Save the concepts', 'input_schema' => $schema]],
                 'tool_choice' => ['type' => 'tool', 'name' => 'concepts'], 'messages' => [['role' => 'user', 'content' => $content]]], JSON_UNESCAPED_UNICODE), false, 170);
         if ($r['code'] !== 200) throw new RuntimeException(ai_error_text($r, 'Claude'));
         $res = null;
         foreach ((array)($r['json']['content'] ?? []) as $cc) if (($cc['type'] ?? '') === 'tool_use') $res = (array)($cc['input'] ?? []);
     }
     if (!is_array($res) || empty($res['concepts'])) throw new RuntimeException(ai_name() . ' did not give an answer. Try again.');
+    $known = $bl; foreach ($short as $i) if ($i['url']) $known[] = (string)$i['url'];
+    $keep = fn($ls) => array_values(array_filter((array)$ls, fn($x) => in_array($x, $known, true)));
+    $res['content'] = (array)($res['content'] ?? []);
+    foreach ($res['concepts'] as &$c) $c['reference_links'] = $keep($c['reference_links'] ?? []); unset($c);
+    foreach ($res['content'] as &$c) $c['reference_links'] = $keep($c['reference_links'] ?? []); unset($c);
     $res['show_ideas'] = 1; // the deck ends with every starred idea in full
     $used = []; foreach ($res['concepts'] as $c) foreach ((array)($c['idea_ids'] ?? []) as $x) $used[(int)$x] = 1;
     $res['missed'] = array_values(array_filter(array_map(fn($i) => (int)$i['id'], $short), fn($id) => empty($used[$id])));

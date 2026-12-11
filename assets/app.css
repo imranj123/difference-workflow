@@ -2174,3 +2174,13 @@ body.mb-full{overflow:hidden}
 .phase-edit.blank{border-style:dashed;opacity:.85}
 .short-body{white-space:pre-line}
 .warn-note{background:#FEF3C7;color:#92400E;border-radius:10px;padding:8px 12px}
+
+.wu-h{margin:22px 0 8px;font-size:18px}
+.piece-edit{padding:0}
+.piece-edit>summary{cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:8px;list-style:none}
+.piece-edit>summary::-webkit-details-marker{display:none}
+.piece-edit[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+.piece-edit>:not(summary){margin-left:16px;margin-right:16px}
+.piece-edit[open]{padding-bottom:12px}
+.piece-edit .grid3{display:grid;grid-template-columns:140px 1fr 1fr;gap:0 12px}
+@media (max-width:800px){.piece-edit .grid3{grid-template-columns:1fr}}
