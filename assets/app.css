@@ -2217,3 +2217,18 @@ body.mb-full{overflow:hidden}
 .writeup>.check{margin:6px 0 4px;display:flex}
 .writeup .sticky-actions{position:sticky;bottom:0;background:var(--surface,#fff);padding:12px 0;margin:0;border-top:1px solid var(--line);z-index:3}
 @media (max-width:700px){.writeup{padding:16px 14px 4px}.wu-sec{padding:14px 12px 4px}}
+/* Posting reports */
+.grid2r{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.rep-form{max-width:1100px}
+.rep-jobs{list-style:none;margin:0;padding:0 0 10px;display:grid;gap:8px}
+.rep-job{display:flex;align-items:center;gap:12px;background:#fff;border-radius:12px;padding:8px 12px;box-shadow:0 1px 3px rgba(0,0,0,.05);cursor:pointer;flex-wrap:wrap}
+.rep-job.off{opacity:.45}
+.rep-th{width:46px;height:46px;border-radius:8px;background:#E5E7EB;overflow:hidden;flex:none}
+.rep-th img{width:100%;height:100%;object-fit:cover}
+.rep-d{font-weight:600;min-width:96px}
+.rep-title{flex:1;min-width:160px}
+.rep-rows{display:grid;gap:8px;margin-bottom:10px}
+.rep-row{display:grid;grid-template-columns:160px 130px 1fr 1fr;gap:8px}
+.rep-row.story{grid-template-columns:160px 1fr}
+.rep-row input,.rep-row select{background:#fff}
+@media (max-width:760px){.rep-row,.rep-row.story{grid-template-columns:1fr 1fr}.rep-row input:nth-child(3),.rep-row input:nth-child(4),.rep-row.story input:nth-child(2){grid-column:1/-1}}
