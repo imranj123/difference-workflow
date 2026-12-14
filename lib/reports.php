@@ -64,7 +64,7 @@ function report_rows(array $r, bool $withSkipped = false): array {
         $out[] = ['date' => substr((string)$t['posted_at'], 0, 10), 'type' => report_type($t), 'title' => $t['title'], 'thumb' => $th, 'links' => $t['links'], 'kind' => 'job', 'id' => (int)$t['id'], 'skipped' => in_array((int)$t['id'], $skip, true)];
     }
     foreach (report_json($r['extra_json']) as $x) $out[] = ['date' => (string)$x['date'], 'type' => (string)$x['type'], 'title' => (string)$x['title'], 'thumb' => null, 'links' => $x['url'] ? [['label' => 'Link', 'url' => $x['url']]] : [], 'kind' => 'extra', 'id' => 0, 'skipped' => false];
-    foreach (report_json($r['stories_json']) as $x) $out[] = ['date' => (string)$x['date'], 'type' => 'Story', 'title' => (string)$x['title'], 'thumb' => null, 'links' => [], 'kind' => 'story', 'id' => 0, 'skipped' => false];
+    foreach (report_json($r['stories_json']) as $x) $out[] = ['date' => (string)$x['date'], 'type' => 'Story', 'title' => (string)$x['title'], 'thumb' => !empty($x['pic']) ? report_pic_url((int)$r['id'], (string)$x['pic']) : null, 'links' => [], 'kind' => 'story', 'id' => 0, 'skipped' => false];
     usort($out, fn($a, $b) => [$a['date'], $a['kind'] === 'story'] <=> [$b['date'], $b['kind'] === 'story']);
     return $out;
 }
@@ -74,9 +74,12 @@ function report_rows_in(array $in, bool $story): array {
     foreach ($in as $x) {
         $x = (array)$x;
         $d = trim((string)($x['date'] ?? '')); $t = mb_substr(trim((string)($x['title'] ?? '')), 0, 300);
-        if ($d === '' && $t === '') continue;
+        if ($d === '' && $t === '' && empty($x['pic'])) continue;
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) throw new RuntimeException('Each ' . ($story ? 'story' : 'extra item') . ' needs a date.');
+        $pic = $story && preg_match('/^story_[a-f0-9]{12}\.(jpg|png|gif|webp)$/', (string)($x['pic'] ?? '')) ? (string)$x['pic'] : '';
+        if ($d === '' && $pic !== '') throw new RuntimeException('Each story needs a date.');
         $row = ['date' => $d, 'title' => $t !== '' ? $t : ($story ? 'Story' : 'Post')];
+        if ($story && $pic !== '') $row['pic'] = $pic;
         if (!$story) {
             $row['type'] = in_array($x['type'] ?? '', ['Post', 'Reel', 'Carousel', 'Story reel', 'Video', 'Other'], true) ? $x['type'] : 'Post';
             $u = trim((string)($x['url'] ?? ''));
@@ -96,4 +99,23 @@ function report_counts(array $rows): array {
 }
 function report_plural(string $type, int $n): string {
     return $n . ' ' . mb_strtolower($type) . ($n === 1 ? '' : (str_ends_with($type, 'y') ? '' : 's'));
+}
+
+function report_dir(int $id): string {
+    $d = APP_ROOT . '/storage/reports/' . $id;
+    if (!is_dir($d)) @mkdir($d, 0750, true);
+    return $d;
+}
+function report_pic_url(int $id, string $f): string { return rtrim((string)cfg('app_url'), '/') . '/report_img.php?r=' . $id . '&f=' . rawurlencode($f); }
+// Save an uploaded story picture; returns the stored file name or null.
+function report_save_pic(int $id, array $file): ?string {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+        if (in_array($file['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) throw new RuntimeException('A story picture is too big. Try a smaller screenshot.');
+        return null;
+    }
+    $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
+    $mime = (string)(new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
+    if (!isset($ext[$mime]) || !@getimagesize($file['tmp_name'])) throw new RuntimeException('Story pictures must be JPG, PNG, GIF or WebP images.');
+    $name = 'story_' . bin2hex(random_bytes(6)) . '.' . $ext[$mime];
+    return move_uploaded_file($file['tmp_name'], report_dir($id) . '/' . $name) ? $name : null;
 }

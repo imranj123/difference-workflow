@@ -2232,3 +2232,10 @@ body.mb-full{overflow:hidden}
 .rep-row.story{grid-template-columns:160px 1fr}
 .rep-row input,.rep-row select{background:#fff}
 @media (max-width:760px){.rep-row,.rep-row.story{grid-template-columns:1fr 1fr}.rep-row input:nth-child(3),.rep-row input:nth-child(4),.rep-row.story input:nth-child(2){grid-column:1/-1}}
+
+.rep-row.story{grid-template-columns:160px 1fr auto;align-items:center}
+.rep-pic{display:flex;align-items:center;gap:8px}
+.rep-pic img{width:40px;height:56px;object-fit:cover;border-radius:6px;display:block}
+.rep-up{cursor:pointer;white-space:nowrap}
+.rep-rm{display:inline-flex;gap:4px;align-items:center}
+@media (max-width:760px){.rep-row.story .rep-pic{grid-column:1/-1}}

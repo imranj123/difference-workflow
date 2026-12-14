@@ -45,6 +45,12 @@ td.th img{width:58px;height:58px;object-fit:cover;border-radius:6px;display:bloc
 .ty.Reel,.ty.Story-reel{background:#111;color:#ccff00}
 .ty.Story{background:#4285F4;color:#fff}
 td a{color:#4285F4;font-size:13.5px;word-break:break-all}
+.sgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+.sc{display:flex;flex-direction:column;gap:6px}
+.sp{height:430px;border-radius:10px;overflow:hidden;background:#f1f1f1}
+.sp img{width:100%;height:100%;object-fit:cover;display:block}
+.sc b{font:700 15px Montserrat,Arial,sans-serif;color:#111}
+.sc span{font:14px/1.35 Arial,sans-serif;color:#333}
 .note{background:#000;color:#fff;padding:70px 80px}
 .note h2{font:800 40px Montserrat,Arial,sans-serif;color:#ccff00;margin:0 0 26px}
 .note p{font:22px/1.6 Arial,sans-serif;white-space:pre-line;margin:0;max-width:1000px}
@@ -64,12 +70,18 @@ td a{color:#4285F4;font-size:13.5px;word-break:break-all}
     <td><?= h($x['title']) ?><?php foreach ($x['links'] as $l): ?><br><a href="<?= h($l['url']) ?>"><?= h($l['url']) ?></a><?php endforeach; ?></td></tr><?php endforeach; ?>
   </tbody></table></section>
 <?php endforeach; ?>
+<?php $withPics = (bool)array_filter($stories, fn($x) => $x['thumb']); ?>
+<?php if ($withPics): $sg = array_chunk($stories, 5); foreach ($sg as $i => $chunk): ?>
+<section class="slide list"><h2>Stories<?= count($sg) > 1 ? ' (' . ($i + 1) . '/' . count($sg) . ')' : '' ?></h2>
+  <div class="sgrid"><?php foreach ($chunk as $x): ?><div class="sc"><div class="sp"><?php if ($x['thumb']): ?><img src="<?= h($x['thumb']) ?>" alt=""><?php endif; ?></div><b><?= h(date('D, j M', strtotime($x['date']))) ?></b><span><?= h($x['title']) ?></span></div><?php endforeach; ?></div>
+</section>
+<?php endforeach; else: ?>
 <?php $sg = array_chunk($stories, 12); foreach ($sg as $i => $chunk): ?>
 <section class="slide list"><h2>Stories<?= count($sg) > 1 ? ' (' . ($i + 1) . '/' . count($sg) . ')' : '' ?></h2>
   <table><thead><tr><th>Date</th><th>Story</th></tr></thead><tbody>
   <?php foreach ($chunk as $x): ?><tr><td class="d"><?= h(date('D, j M', strtotime($x['date']))) ?></td><td><?= h($x['title']) ?></td></tr><?php endforeach; ?>
   </tbody></table></section>
-<?php endforeach; ?>
+<?php endforeach; endif; ?>
 <?php if (trim((string)$r['note']) !== ''): ?><section class="slide note"><h2>Notes</h2><p><?= h((string)$r['note']) ?></p></section><?php endif; ?>
 <section class="slide end"></section>
 </body></html>

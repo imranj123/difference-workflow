@@ -26,9 +26,16 @@ if (is_post()) {
             $all = array_map('intval', (array)($_POST['all_jobs'] ?? []));
             $keep = array_map('intval', (array)($_POST['keep'] ?? []));
             $skip = array_values(array_diff($all, $keep));
+            $sin = (array)($_POST['story'] ?? []);
+            foreach ($sin as $k => &$s) {
+                if (!empty($s['remove_pic'])) $s['pic'] = '';
+                $fl = ['name' => $_FILES['story']['name'][$k]['pic_file'] ?? '', 'tmp_name' => $_FILES['story']['tmp_name'][$k]['pic_file'] ?? '', 'error' => $_FILES['story']['error'][$k]['pic_file'] ?? UPLOAD_ERR_NO_FILE];
+                if ($fl['error'] !== UPLOAD_ERR_NO_FILE && ($n = report_save_pic((int)$r['id'], $fl))) $s['pic'] = $n;
+            }
+            unset($s);
             q('UPDATE reports SET title = ?, date_from = ?, date_to = ?, skip_json = ?, extra_json = ?, stories_json = ?, note = ?, updated_at = NOW() WHERE id = ?', [
                 mb_substr(trim(post('title')) ?: $r['title'], 0, 200), $from, $to, json_encode($skip),
-                json_encode(report_rows_in((array)($_POST['extra'] ?? []), false)), json_encode(report_rows_in((array)($_POST['story'] ?? []), true)),
+                json_encode(report_rows_in((array)($_POST['extra'] ?? []), false)), json_encode(report_rows_in($sin, true)),
                 mb_substr(trim(post('note')), 0, 3000) ?: null, $r['id']]);
             flash('Report saved.');
             if (post('then') === 'pdf') redirect(url('reports', ['id' => $r['id'], 'saved' => 1, 'open' => 1]));
@@ -84,7 +91,7 @@ page_start($r['brand_name'] . ' · Posting report', 'reports');
   <p class="muted small"><?= $counts ? h(implode(' · ', array_map(fn($k, $n) => report_plural($k, $n), array_keys($counts), $counts))) : 'Nothing in this report yet' ?></p></div>
   <form method="post"><?= csrf_field() ?><button class="btn sm ghost" name="do" value="delete" data-confirm="Delete this report?"><?= icon('trash', 14) ?>Delete</button></form>
 </header>
-<form method="post" class="rep-form"><?= csrf_field() ?>
+<form method="post" class="rep-form" enctype="multipart/form-data"><?= csrf_field() ?>
   <section class="wu-sec wu-ov"><h3 class="wu-title"><span class="wu-ic"><?= icon('calendar', 16) ?></span>Report</h3>
     <div class="field"><label for="rp_t">Title on the PDF</label><input id="rp_t" name="title" value="<?= h($r['title']) ?>"></div>
     <div class="grid2r">
@@ -127,7 +134,12 @@ page_start($r['brand_name'] . ' · Posting report', 'reports');
     <div class="rep-rows" data-rows="story">
       <?php $st = $stories; $st[] = ['date' => '', 'title' => '']; foreach ($st as $k => $x): ?>
         <div class="rep-row story"><input type="date" name="story[<?= $k ?>][date]" value="<?= h((string)$x['date']) ?>" aria-label="Date">
-          <input name="story[<?= $k ?>][title]" value="<?= h((string)$x['title']) ?>" placeholder="e.g. Weekend offer reminder, 3 frames" aria-label="What the story was"></div>
+          <input name="story[<?= $k ?>][title]" value="<?= h((string)$x['title']) ?>" placeholder="e.g. Weekend offer reminder, 3 frames" aria-label="What the story was">
+          <input type="hidden" name="story[<?= $k ?>][pic]" value="<?= h((string)($x['pic'] ?? '')) ?>">
+          <span class="rep-pic">
+            <?php if (!empty($x['pic'])): ?><a href="<?= h(report_pic_url((int)$r['id'], (string)$x['pic'])) ?>" target="_blank" rel="noopener"><img src="<?= h(report_pic_url((int)$r['id'], (string)$x['pic'])) ?>" alt="Story picture"></a><label class="small rep-rm"><input type="checkbox" name="story[<?= $k ?>][remove_pic]" value="1"> Remove</label><?php endif; ?>
+            <label class="btn sm rep-up"><?= icon('image', 14) ?><span><?= !empty($x['pic']) ? 'Change' : 'Add picture' ?></span><input type="file" name="story[<?= $k ?>][pic_file]" accept="image/*" data-shrink hidden></label>
+          </span></div>
       <?php endforeach; ?>
     </div>
     <button type="button" class="btn sm" data-add-row="story"><?= icon('plus', 14) ?>Add another</button>
@@ -144,9 +156,13 @@ page_start($r['brand_name'] . ' · Posting report', 'reports');
 <script>
 document.querySelectorAll('[data-add-row]').forEach((b) => b.addEventListener('click', () => {
   const box = document.querySelector('[data-rows="' + b.dataset.addRow + '"]'); const last = box.lastElementChild; const n = box.children.length;
-  const c = last.cloneNode(true); c.querySelectorAll('input,select').forEach((i) => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); if (i.tagName === 'INPUT') i.value = ''; });
+  const c = last.cloneNode(true); c.querySelectorAll('input,select').forEach((i) => { i.name = i.name.replace(/\[\d+\]/, '[' + n + ']'); if (i.tagName === 'INPUT' && i.type !== 'checkbox') i.value = ''; });
+  c.querySelectorAll('.rep-pic a, .rep-rm').forEach((x) => x.remove()); const sp = c.querySelector('.rep-up span'); if (sp) sp.textContent = 'Add picture';
   box.appendChild(c); c.querySelector('input').focus();
 }));
+document.addEventListener('change', (e) => { const f = e.target; if (!f.matches || !f.matches('.rep-up input[type=file]') || !f.files.length) return;
+  const sp = f.closest('.rep-up').querySelector('span'); sp.textContent = f.files[0].name.slice(0, 18);
+  const box = f.closest('.rep-pic'); let im = box.querySelector('img.prev'); if (!im) { im = document.createElement('img'); im.className = 'prev'; box.prepend(im); } im.src = URL.createObjectURL(f.files[0]); });
 document.querySelectorAll('.rep-job input[type=checkbox]').forEach((c) => c.addEventListener('change', () => c.closest('.rep-job').classList.toggle('off', !c.checked)));
 </script>
 <?php page_end();
