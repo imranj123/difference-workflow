@@ -831,3 +831,14 @@ document.addEventListener('change', async e => {
   document.addEventListener('toggle', (e) => { if (e.target.matches && e.target.matches('details')) e.target.querySelectorAll('textarea').forEach(fit); }, true);
   window.addEventListener('load', () => all().forEach(fit));
 })();
+// Keep the small pop-up cards (urgent, hold, reminder) fully on screen and clear of the sidebar
+document.addEventListener('toggle', (e) => {
+  const d = e.target; if (!d.matches || !d.matches('.urgent-pop') || !d.open) return;
+  const c = d.querySelector('.pop-card'); if (!c) return;
+  c.style.left = ''; c.style.right = '';
+  const side = document.querySelector('.side, aside.sidebar, nav.side');
+  const minX = (side && getComputedStyle(side).position !== 'static' && side.getBoundingClientRect().right > 0 && innerWidth > 700) ? side.getBoundingClientRect().right + 8 : 8;
+  let r = c.getBoundingClientRect();
+  if (r.left < minX) { c.style.right = 'auto'; c.style.left = '0'; r = c.getBoundingClientRect(); }
+  if (r.right > innerWidth - 8) { c.style.left = 'auto'; c.style.right = '0'; }
+}, true);
