@@ -18,6 +18,7 @@ function cal_get(int $id): ?array {
 }
 // A brand's month can start mid-month (Settings › Brands › month starts on day N), e.g. 15 Dec – 14 Jan.
 function cal_range(array $c): array {
+    if (!empty($c['date_from']) && !empty($c['date_to'])) return ['start' => $c['date_from'], 'end' => $c['date_to'], 'day' => (int)date('j', strtotime($c['date_from']))];
     $d = max(1, min(28, (int)($c['cycle_day'] ?? 1)));
     $start = $c['month'] . '-' . sprintf('%02d', $d);
     $end = date('Y-m-d', strtotime($start . ' +1 month -1 day'));
@@ -31,7 +32,7 @@ function cal_grid_range(array $c, array $items): array {
 }
 function cal_label(array $c): string {
     $r = cal_range($c);
-    if ($r['day'] === 1) return date('F Y', strtotime($c['month'] . '-01'));
+    if ($r['day'] === 1 && $r['end'] === date('Y-m-t', strtotime($r['start']))) return date('F Y', strtotime($r['start']));
     $s = strtotime($r['start']); $e = strtotime($r['end']);
     return date('j M', $s) . ' – ' . date('j M Y', $e);
 }

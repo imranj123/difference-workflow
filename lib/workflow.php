@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 50) return;
+    if ($v >= 51) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -453,6 +453,9 @@ function migrate(): void {
     set_setting('schema_version', '49');
     reports_migrate();
     set_setting('schema_version', '50');
+    if (!$has('calendars', 'date_from')) db()->exec('ALTER TABLE calendars ADD COLUMN date_from DATE NULL, ADD COLUMN date_to DATE NULL');
+    try { db()->exec('ALTER TABLE calendars DROP INDEX brand_id, ADD INDEX brand_month (brand_id, month)'); } catch (Throwable $e) { /* already changed */ }
+    set_setting('schema_version', '51');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
