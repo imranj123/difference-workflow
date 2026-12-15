@@ -842,3 +842,10 @@ document.addEventListener('toggle', (e) => {
   if (r.left < minX) { c.style.right = 'auto'; c.style.left = '0'; r = c.getBoundingClientRect(); }
   if (r.right > innerWidth - 8) { c.style.left = 'auto'; c.style.right = '0'; }
 }, true);
+
+// Preview images picked in the "add to calendar" form
+document.addEventListener('change', (e) => {
+  const f = e.target; if (!f.matches || !f.matches('.ref-pick input[type=file]')) return;
+  setTimeout(() => { const box = f.closest('.field').querySelector('.ref-prev'); box.innerHTML = '';
+    [...f.files].forEach((x) => { const im = document.createElement('img'); im.src = URL.createObjectURL(x); im.alt = x.name; box.appendChild(im); }); }, 400);
+});

@@ -2240,3 +2240,7 @@ body.mb-full{overflow:hidden}
 .rep-rm{display:inline-flex;gap:4px;align-items:center}
 @media (max-width:760px){.rep-row.story .rep-pic{grid-column:1/-1}}
 .urgent-pop .pop-card{z-index:60}
+
+.ref-pick{cursor:pointer}
+.ref-prev{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ref-prev img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}

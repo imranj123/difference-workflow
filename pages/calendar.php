@@ -40,7 +40,22 @@ if (is_post()) {
                 } else {
                     q('INSERT INTO calendar_items (item_date, kind, title, concept, slides, links, caption, platforms, calendar_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', array_merge($vals, [$c['id'], $u['id']]));
                     $iid = (int)db()->lastInsertId();
-                    flash($kind === 'story' ? 'Story added.' : 'Added. You can add reference images now.');
+                    $nImg = 0; $bad = 0;
+                    $fs = $_FILES['ref_imgs'] ?? null;
+                    if ($fs && is_array($fs['name'])) {
+                        $newIt = cal_item($iid);
+                        foreach ($fs['name'] as $k => $nm) {
+                            if (($fs['error'][$k] ?? 4) === UPLOAD_ERR_NO_FILE) continue;
+                            if ($fs['error'][$k] !== UPLOAD_ERR_OK || !@getimagesize($fs['tmp_name'][$k])) { $bad++; continue; }
+                            try {
+                                $mime = mime_content_type($fs['tmp_name'][$k]) ?: 'image/jpeg';
+                                if (drive_connected()) cal_save_file($newIt, $u, drive_upload_to(cal_drive_folder($c), $fs['tmp_name'][$k], clean_name($newIt['label'] . ' - ' . $nm), $mime));
+                                else cal_save_local($newIt, $u, $fs['tmp_name'][$k], (string)$nm, $mime);
+                                $nImg++;
+                            } catch (Throwable $e) { $bad++; error_log('[cal ref img] ' . $e->getMessage()); }
+                        }
+                    }
+                    flash(($kind === 'story' ? 'Story added.' : 'Added.') . ($nImg ? " $nImg reference image" . ($nImg > 1 ? 's' : '') . ' attached.' : '') . ($bad ? " $bad image" . ($bad > 1 ? 's' : '') . ' could not be added; try them again below.' : ''), $bad ? 'err' : 'ok');
                 }
                 redirect(url('calendar', ['id' => $c['id'], 'item' => $iid]));
             case 'delete_item':
@@ -186,7 +201,7 @@ page_start($c['brand_name'] . ' · ' . cal_label($c), 'calendars');
             <?php endif; ?>
           </div>
         <?php endif; ?>
-        <form method="post" class="form" data-cal-form><?= csrf_field() ?><input type="hidden" name="do" value="save_item"><input type="hidden" name="item_id" value="<?= (int)$it['id'] ?>">
+        <form method="post" class="form" data-cal-form enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="do" value="save_item"><input type="hidden" name="item_id" value="<?= (int)$it['id'] ?>">
           <fieldset class="field"><legend>Type</legend><div class="kind-pick">
             <?php foreach (CAL_KINDS as $k => [$word, $name, $col]): ?><label><input type="radio" name="kind" value="<?= $k ?>" <?= $it['kind'] === $k ? 'checked' : '' ?>><span style="--k:<?= $col ?>"><i></i><?= h($name) ?></span></label><?php endforeach; ?>
           </div></fieldset>
@@ -206,6 +221,11 @@ page_start($c['brand_name'] . ' · ' . cal_label($c), 'calendars');
             <div class="link-rows">
               <?php $ls = $it['links_list'] ?: [['url' => '', 'label' => '']]; foreach ($ls as $l): ?><div class="link-in"><input name="link_url[]" type="text" inputmode="url" value="<?= h($l['url']) ?>" placeholder="Paste a link" aria-label="Link"><input name="link_label[]" value="<?= h($l['label']) ?>" placeholder="What is it?" aria-label="What the link is"></div><?php endforeach; ?>
             </div><button type="button" class="link" data-add-link>+ Add another link</button></div>
+          <?php if (!$it['id']): ?>
+            <div class="field"><span class="lbl">Reference images</span>
+              <label class="drop small-drop ref-pick"><?= icon('upload', 18) ?><span>Add images</span><small>References, AI versions, mood boards.</small><input type="file" name="ref_imgs[]" multiple accept="image/*" data-shrink class="sr"></label>
+              <div class="ref-prev" aria-live="polite"></div></div>
+          <?php endif; ?>
           <div class="actions"><button class="btn pri"><?= $it['id'] ? 'Save' : 'Add to calendar' ?></button>
             <?php if ($it['id']): ?><button class="btn danger" name="do" value="delete_item" data-confirm="Remove <?= h($it['heading']) ?> from the calendar?<?= $it['task_id'] ? ' Its job stays on the board.' : '' ?>">Remove</button><?php endif; ?></div>
         </form>
@@ -228,7 +248,7 @@ page_start($c['brand_name'] . ' · ' . cal_label($c), 'calendars');
             </div>
           </div>
         <?php elseif (!$it['id']): ?>
-          <p class="muted small">Add it first, then you can attach reference images.</p>
+          <p class="muted small">You can add more images after it's added.</p>
         <?php endif; ?>
       </div>
     <?php else: ?>
