@@ -2244,3 +2244,13 @@ body.mb-full{overflow:hidden}
 .ref-pick{cursor:pointer}
 .ref-prev{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .ref-prev img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+
+/* Your week: client changes lane */
+.lane-changes{background:#FDECEC}
+.lane-changes .lane-h h2{color:#B91C1C}
+.ch-card{display:flex;flex-direction:column;gap:4px;background:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;text-decoration:none;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.05);border-left:4px solid #DC2626}
+.ch-card:hover{transform:translateY(-1px)}
+.ch-when{font-size:13px;font-weight:600;color:#B91C1C}
+.ch-card b{font-size:16px}
+.ch-note{font-size:14px;color:#475569;font-style:italic}
+.ch-meta{display:flex;align-items:center;gap:6px;font-size:13.5px;color:#64748B}

@@ -21,6 +21,10 @@ $lanes = ['catch' => [], 'week' => [], 'later' => []];
 $apGroups = ['brief' => ['Brief approvals', []], 'review' => ['Internal review', []], 'request' => ['New requests to check', []], 'client' => ['Send to the client', []], 'ready' => ['Ready to post', []]];
 $work = []; $held = array_values(array_filter($mine, fn($t) => (int)$t['on_hold']));
 $mine = array_values(array_filter($mine, fn($t) => !(int)$t['on_hold']));
+// Jobs the client sent back for changes: their own lane so they're seen first
+$chIds = array_map('intval', array_column(rows("SELECT DISTINCT a.task_id FROM approvals a JOIN tasks t ON t.id = a.task_id WHERE a.status = 'changes' AND a.version = t.version - 1 AND t.stage = 'design' AND t.on_hold = 0"), 'task_id'));
+$changes = array_values(array_filter($all, fn($t) => in_array((int)$t['id'], $chIds, true) && ($u['role'] !== 'designer' || (int)$t['designer_id'] === (int)$u['id'])));
+$mine = array_values(array_filter($mine, fn($t) => !in_array((int)$t['id'], $chIds, true)));
 foreach ($mine as $t) { if (isset($apGroups[$t['stage']])) $apGroups[$t['stage']][1][] = $t; else $work[] = $t; }
 foreach ($work as $t) {
     $d = $dueTs($t);
@@ -104,10 +108,17 @@ $calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $wha
       <details class="later-more"><summary>Show these</summary><?php foreach ($lanes['later'] as $t) echo $calm($t, false); ?></details>
     <?php else: ?><p class="lane-empty">Nothing planned yet.</p><?php endif; ?>
   </section>
-  <section class="lane lane-done" aria-labelledby="l-done">
-    <div class="lane-h"><h2 id="l-done">Done this week</h2><span><?= count($done) ?: '' ?></span></div>
-    <?php foreach ($done as $x): ?><a class="done-row" href="<?= h(url('task', ['id' => $x['id']])) ?>"><span class="tick" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2"><path d="M20 6 9 17l-5-5"/></svg></span><span><?= h($x['title']) ?><small><?= h($x['brand_name']) ?></small></span></a><?php endforeach; ?>
-    <p class="lane-foot"><?= $done ? 'Stays here till Sunday.' : 'Jobs you finish this week show up here.' ?></p>
+  <section class="lane lane-changes" aria-labelledby="l-ch">
+    <div class="lane-h"><h2 id="l-ch">Client changes</h2><span><?= count($changes) ?: '' ?></span></div>
+    <?php foreach ($changes as $t): $ca = row("SELECT approver_name, comment, responded_at FROM approvals WHERE task_id = ? AND version = ? AND status = 'changes' ORDER BY responded_at DESC LIMIT 1", [$t['id'], (int)$t['version'] - 1]); ?>
+      <a class="calm-card ch-card" href="<?= h(url('task', ['id' => $t['id']])) ?>">
+        <span class="ch-when"><?= h($ca['approver_name'] ?? 'Client') ?> · <?= h(nice_time((string)($ca['responded_at'] ?? ''))) ?> · v<?= (int)$t['version'] ?></span>
+        <b><?= h($t['title']) ?></b>
+        <?php if (!empty($ca['comment'])): ?><span class="ch-note">"<?= h(mb_strimwidth((string)$ca['comment'], 0, 120, '…')) ?>"</span><?php endif; ?>
+        <span class="ch-meta"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 16) ?><?= h($t['brand_name']) ?><?= $t['designer_name'] && $u['role'] !== 'designer' ? ' · ' . h($t['designer_name']) : '' ?></span>
+      </a>
+    <?php endforeach; ?>
+    <?php if (!$changes): ?><p class="lane-empty">No changes waiting from clients.</p><?php endif; ?>
   </section>
 </div>
 
