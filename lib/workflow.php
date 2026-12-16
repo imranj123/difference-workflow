@@ -4,7 +4,7 @@ declare(strict_types=1);
 // Small database upgrades for sites installed with an older version.
 function migrate(): void {
     $v = (int)setting('schema_version', '1');
-    if ($v >= 51) return;
+    if ($v >= 52) return;
     $has = fn($t, $c) => (bool)val('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?', [$t, $c]);
     // Lists of allowed values only ever grow here, so running a step again can never damage existing rows.
     $kinds = "ENUM('art','ref','voice','print','markup') NOT NULL DEFAULT 'art'";
@@ -456,6 +456,8 @@ function migrate(): void {
     if (!$has('calendars', 'date_from')) db()->exec('ALTER TABLE calendars ADD COLUMN date_from DATE NULL, ADD COLUMN date_to DATE NULL');
     try { db()->exec('ALTER TABLE calendars DROP INDEX brand_id, ADD INDEX brand_month (brand_id, month)'); } catch (Throwable $e) { /* already changed */ }
     set_setting('schema_version', '51');
+    if (!$has('tasks', 'auto_submit_at')) db()->exec('ALTER TABLE tasks ADD COLUMN auto_submit_at DATETIME NULL, ADD COLUMN auto_submit_by INT NULL');
+    set_setting('schema_version', '52');
 }
 
 // Who's online: the app is open in a browser tab (or the phone app) and being used.
@@ -527,7 +529,7 @@ function log_event(int $taskId, ?array $user, string $text, string $kind = 'log'
     q('INSERT INTO events (task_id, user_id, actor, kind, text, file_id) VALUES (?, ?, ?, ?, ?, ?)', [$taskId, $user['id'] ?? null, $actor ?? ($user['name'] ?? 'System'), $kind, $text, $fileId]);
 }
 function set_stage(int $taskId, string $stage): void {
-    q('UPDATE tasks SET stage = ?, stage_since = NOW()' . ($stage === 'posted' ? ', posted_at = NOW(), urgent = 0' : '') . ' WHERE id = ?', [$stage, $taskId]);
+    q('UPDATE tasks SET stage = ?, stage_since = NOW(), auto_submit_at = NULL' . ($stage === 'posted' ? ', posted_at = NOW(), urgent = 0' : '') . ' WHERE id = ?', [$stage, $taskId]);
 }
 function current_files(array $t): array {
     return rows("SELECT * FROM task_files WHERE task_id = ? AND version = ? AND kind = 'art' ORDER BY COALESCE(sort, id), id", [$t['id'], $t['version']]);
@@ -950,6 +952,11 @@ function do_action_inner(array $t, array $u, string $act, array $in): string {
             q('UPDATE tasks SET art_options = ? WHERE id = ?', [$on, $t['id']]);
             log_event($t['id'], $u, $on ? 'marked the files as options for the client to choose from' : 'marked the files as one post (not options)');
             return $on ? 'Marked as options. The client will pick one when approving.' : 'Marked as one post.';
+
+        case 'auto_submit_off':
+            $worker();
+            q('UPDATE tasks SET auto_submit_at = NULL WHERE id = ?', [$t['id']]);
+            return 'Automatic submit cancelled. Submit it when you\'re ready.';
 
         case 'move_slide':
             $worker(); $at('design');
@@ -1584,4 +1591,27 @@ function notice_label(string $title, string $body): array {
     ];
     foreach ($map as [$k, $l, $c]) if (str_contains($s, $k)) return [$l, $c];
     return ['Update', 'grey'];
+}
+
+// Five minutes after the designer or editor uploads artwork, submit it for review if they forgot.
+const AUTO_SUBMIT_MIN = 5;
+function auto_submit_arm(array $t, array $u): void {
+    if ($t['stage'] !== 'design' || is_blog($t)) return;
+    q('UPDATE tasks SET auto_submit_at = NOW() + INTERVAL ' . AUTO_SUBMIT_MIN . ' MINUTE, auto_submit_by = ? WHERE id = ?', [$u['id'], $t['id']]);
+}
+function auto_submits(): void {
+    foreach (rows("SELECT id FROM tasks WHERE auto_submit_at IS NOT NULL AND auto_submit_at <= NOW() LIMIT 10") as $r) {
+        if (!q("UPDATE tasks SET auto_submit_at = NULL WHERE id = ? AND auto_submit_at IS NOT NULL", [$r['id']])->rowCount()) continue;
+        $t = task_get((int)$r['id']);
+        if (!$t || $t['stage'] !== 'design' || (int)$t['on_hold']) continue;
+        $by = user_get((int)($t['auto_submit_by'] ?: $t['designer_id']));
+        if (!$by) continue;
+        try {
+            do_action($t, $by, 'submit', []);
+            log_event((int)$t['id'], null, 'submitted it automatically, ' . AUTO_SUBMIT_MIN . ' minutes after the upload', 'log', 'System');
+            alert_user($by, 'Heads up: "' . short($t['title']) . '" v' . $t['version'] . ' was submitted for review automatically, ' . AUTO_SUBMIT_MIN . ' minutes after your upload. ' . url('task', ['id' => $t['id']]), (int)$t['id']);
+        } catch (Throwable $e) {
+            alert_user($by, 'Please submit "' . short($t['title']) . '": it couldn\'t be submitted automatically. ' . $e->getMessage() . ' ' . url('task', ['id' => $t['id']]), (int)$t['id']);
+        }
+    }
 }

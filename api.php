@@ -9,6 +9,7 @@ $u = me();
 if (!$u) out(['error' => 'Please sign in again.'], 401);
 if (!is_post()) out(['error' => 'Bad request'], 405);
 check_csrf();
+after_response(function () { try { auto_submits(); } catch (Throwable $e) { error_log('[auto submit] ' . $e->getMessage()); } });
 session_write_close(); // API calls only read the session: don't make the person's page loads wait behind polls
 $a = (string)($_GET['a'] ?? '');
 
@@ -51,6 +52,7 @@ try {
                 if (!in_array(drive_folder_for($t, $kind), $meta['parents'] ?? [], true)) out(['error' => 'That file is not in this post\'s folder.'], 400);
             }
             save_file_record($t, $u, $meta, $kind);
+            if ($kind === 'art' && !$extra) auto_submit_arm($t, $u);
             out(['ok' => true]);
         }
 

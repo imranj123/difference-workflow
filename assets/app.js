@@ -409,10 +409,13 @@
     const form = btn.closest('form');
     const needsTicks = [...form.querySelectorAll('input[type=checkbox][name="check[]"], input[type=checkbox][name="confirm_slides"]')].some((c) => !c.checked);
     const dlg = document.createElement('dialog'); dlg.className = 'submit-dlg';
-    dlg.innerHTML = '<h2>Uploaded. Submit it now?</h2><p></p><div class="actions"><button type="button" class="btn pri" data-go></button><button type="button" class="btn" data-no>Not yet</button></div>';
+    const auto = kind !== 'print' && !needsTicks;
+    dlg.innerHTML = '<h2>Uploaded. Submit it now?</h2><p></p>' + (auto ? '<p class="auto-note">If you don\'t, it submits automatically in <b data-cd>5:00</b>.</p>' : '') + '<div class="actions"><button type="button" class="btn pri" data-go></button><button type="button" class="btn" data-no>' + (auto ? 'Wait, I\'m adding more' : 'Not yet') + '</button></div>';
     dlg.querySelector('p').textContent = kind === 'print'
       ? (needsTicks ? 'Tick the print checklist, then submit the print file so the manager can send it to the client.' : 'Submit the print file so the manager can send it to the client.')
-      : (needsTicks ? 'Check the slide count, then submit so it goes for review.' : 'It only goes for review once you submit. Uploading more files? Choose "Not yet" and submit when you\'re done.');
+      : (needsTicks ? 'Check the slide count, then submit so it goes for review.' : 'It goes for review once you submit. Each new upload restarts the 5 minutes.');
+    if (auto) { const end = Date.now() + 5 * 60000, cd = dlg.querySelector('[data-cd]');
+      const tk = setInterval(() => { const s = Math.max(0, Math.round((end - Date.now()) / 1000)); cd.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (!s) { clearInterval(tk); if (dlg.open) { dlg.close(); location.reload(); } } }, 1000); }
     dlg.querySelector('[data-go]').textContent = needsTicks ? 'Go to submit' : btn.textContent.trim();
     document.body.appendChild(dlg);
     dlg.querySelector('[data-no]').addEventListener('click', () => dlg.close());
@@ -849,3 +852,7 @@ document.addEventListener('change', (e) => {
   setTimeout(() => { const box = f.closest('.field').querySelector('.ref-prev'); box.innerHTML = '';
     [...f.files].forEach((x) => { const im = document.createElement('img'); im.src = URL.createObjectURL(x); im.alt = x.name; box.appendChild(im); }); }, 400);
 });
+
+// Countdown on the "submits automatically" note
+document.querySelectorAll('[data-auto-left]').forEach((b) => { let s = +b.dataset.autoLeft;
+  const tk = setInterval(() => { s--; if (s <= 0) { clearInterval(tk); b.textContent = 'now'; setTimeout(() => location.reload(), 4000); return; } b.textContent = 'in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000); });

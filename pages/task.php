@@ -228,6 +228,10 @@ page_start($t['title'], 'board');
         <button class="btn sm" name="do" value="art_options"><?= $isOpt ? 'They\'re all one post' : 'Mark as options' ?></button>
       </form>
     <?php endif; ?>
+    <?php if (!empty($t['auto_submit_at']) && $t['stage'] === 'design'): $left = max(0, strtotime($t['auto_submit_at']) - time()); ?>
+      <form method="post" class="auto-sub"><?= csrf_field() ?><span><?= icon('bell', 15) ?>Submits for review automatically <b data-auto-left="<?= $left ?>">in <?= ceil($left / 60) ?> min</b>.</span>
+        <?php if (in_array($role, ['admin', 'manager'], true) || does_the_work($t, $u)): ?><button class="link small" name="do" value="auto_submit_off">Don't submit automatically</button><?php endif; ?></form>
+    <?php endif; ?>
     <?php if ($canUpload): ?>
       <div class="uploader" data-uploader data-task="<?= (int)$t['id'] ?>">
         <?php if (!drive_connected()): ?>
