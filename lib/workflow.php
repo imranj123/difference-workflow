@@ -1492,7 +1492,7 @@ function announcement_people(array $a): array {
 function who_owns(array $t): string {
     return match ($t['stage']) {
         'request' => 'Manager', 'brief' => 'Account lead', 'review' => brand_manager_id((int)$t['brand_id']) ? 'Account lead or ' . (string)val('SELECT name FROM users WHERE id = ?', [brand_manager_id((int)$t['brand_id'])]) : 'Account lead', 'design', 'printfile' => $t['designer_name'] ?: 'Designer',
-        'client' => 'Client', 'ready' => 'Manager', default => 'Done',
+        'client' => 'Client' . (($mn = brand_manager_name((int)$t['brand_id'])) ? ' · ' . $mn . ' follows up' : ''), 'ready' => brand_manager_name((int)$t['brand_id']) ?: 'Manager', default => 'Done',
     };
 }
 // The manager assigned to a brand (cached per request).
@@ -1500,6 +1500,16 @@ function brand_manager_id(int $brandId): int {
     static $m = null;
     if ($m === null) $m = array_map('intval', array_column(rows('SELECT id, manager_id FROM brands WHERE manager_id IS NOT NULL'), 'manager_id', 'id'));
     return $m[$brandId] ?? 0;
+}
+function brand_manager_name(int $brandId): string {
+    static $n = [];
+    $id = brand_manager_id($brandId);
+    return $id ? ($n[$id] ??= (string)val('SELECT name FROM users WHERE id = ? AND active = 1', [$id])) : '';
+}
+// After internal review the job belongs to the brand's account manager (any manager when the brand has none).
+function is_brand_owner(array $t, array $u): bool {
+    $m = brand_manager_id((int)$t['brand_id']);
+    return $m ? $m === (int)$u['id'] : $u['role'] === 'manager';
 }
 // Internal review: the account lead, or the manager assigned to the job's brand.
 function can_review(array $t, array $u): bool {
@@ -1522,7 +1532,7 @@ function person_option_label(array $p): string {
 function waiting_on_me(array $t, array $u): bool {
     return match ($u['role']) {
         'admin' => in_array($t['stage'], ['brief', 'review'], true) || (in_array($t['stage'], ['design', 'printfile'], true) && (int)$t['designer_id'] === (int)$u['id']),
-        'manager' => in_array($t['stage'], ['request', 'ready'], true) || ($t['stage'] === 'review' && can_review($t, $u)) || ($t['stage'] === 'client' && unsent_links($t) > 0) || (in_array($t['stage'], ['design', 'printfile'], true) && (int)$t['designer_id'] === (int)$u['id']),
+        'manager' => $t['stage'] === 'request' || (in_array($t['stage'], ['client', 'ready'], true) && is_brand_owner($t, $u)) || ($t['stage'] === 'review' && can_review($t, $u)) || (in_array($t['stage'], ['design', 'printfile'], true) && (int)$t['designer_id'] === (int)$u['id']),
         'designer' => in_array($t['stage'], ['design', 'printfile'], true) && (int)$t['designer_id'] === (int)$u['id'],
         default => false,
     };

@@ -203,7 +203,7 @@ function job_card(array $t, string $key, array $u, ?array $note = null, bool $pl
           <a class="tcard tc2 tone-<?= $tone ?><?= view_layout() === 'list' ? ' qcard' : '' ?><?= $mine ? ' mine' : '' ?><?= $urgent ? ' urgent' : '' ?>" href="<?= h(url('task', ['id' => $t['id']])) ?>" style="--sc:<?= h(STAGE_COLORS[$t['stage']] ?? '#64748B') ?>">
             <span class="tc-body">
               <span class="tc-meta2"><?= brand_mark((int)$t['brand_id'], $t['brand_color'], 20) ?><span class="tc-brand"><?= h($t['brand_name']) ?></span>
-                <?php if ($t['designer_name']): ?><?= avatar($t['designer_name'], 22) ?><?php endif; ?></span>
+                <?php $owner = in_array($t['stage'], ['client', 'ready'], true) ? (brand_manager_name((int)$t['brand_id']) ?: $t['designer_name']) : $t['designer_name']; if ($owner): ?><?= avatar($owner, 22) ?><?php endif; ?></span>
               <?php if ($showThumb): ?>
               <span class="tc-thumb<?= is_reel($t) ? ' tall' : '' ?>"><img src="<?= h(rtrim((string)cfg('app_url'), '/') . '/thumb.php?id=' . (int)$th[0]) ?>" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.add('none')">
                 <?php if ($isVid || is_reel($t)): ?><span class="tc-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></span><?php endif; ?>

@@ -18,7 +18,7 @@ $monday = strtotime('monday this week');
 $dueTs = fn(array $t) => $t['due_date'] ? strtotime((string)$t['due_date']) : null;
 $lanes = ['catch' => [], 'week' => [], 'later' => []];
 // Approvals (brief, internal review, client, posting) are shown apart from the work to make.
-$apGroups = ['brief' => ['Brief approvals', []], 'review' => ['Internal review', []], 'request' => ['New requests to check', []], 'client' => ['Send to the client', []], 'ready' => ['Ready to post', []]];
+$apGroups = ['brief' => ['Brief approvals', []], 'review' => ['Internal review', []], 'request' => ['New requests to check', []], 'client' => ['With your clients', []], 'ready' => ['Ready to post', []]];
 $work = []; $held = array_values(array_filter($mine, fn($t) => (int)$t['on_hold']));
 $mine = array_values(array_filter($mine, fn($t) => !(int)$t['on_hold']));
 // Jobs the client sent back for changes: their own lane so they're seen first
@@ -53,7 +53,7 @@ $dayWord = function (?int $d) use ($today, $sunday): string {
 $kindWord = fn(array $t) => is_reel($t) ? (is_story_reel($t) ? 'Story reel' : 'Reel') : (is_blog($t) ? 'Blog' : ((int)$t['is_print'] ? 'Print' : (is_carousel($t) ? 'Carousel' : 'Post')));
 $what = function (array $t) use ($u): string {
     if (in_array($t['stage'], ['design', 'printfile'], true)) return '';
-    return match ($t['stage']) { 'request' => 'New request to check', 'brief' => 'Brief to approve', 'review' => 'Ready for your review', 'client' => 'Send to the client', 'ready' => 'Ready to post', default => '' };
+    return match ($t['stage']) { 'request' => 'New request to check', 'brief' => 'Brief to approve', 'review' => 'Ready for your review', 'client' => unsent_links($t) > 0 ? 'Send to the client' : 'With the client · follow up', 'ready' => 'Ready to post', default => '' };
 };
 $calm = function (array $t, bool $pic) use ($lastNote, $dayWord, $kindWord, $what, $dueTs): string {
     $note = $t['version'] > 1 || in_array($t['stage'], ['design', 'printfile'], true) ? $lastNote($t) : null;
