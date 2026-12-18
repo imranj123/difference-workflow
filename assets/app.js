@@ -249,6 +249,7 @@
     // Desktop pop-up (Chrome/Edge/Firefox) when the app is in another tab or behind other windows
     const deskNote = (title, body, url, key) => {
       if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (window.dwPushOn) return; // web push already shows it, even with the tab closed
       if (!document.hidden && document.hasFocus()) return;
       try {
         const n = new Notification(title, { body: String(body).slice(0, 220), icon: DW.base + '/assets/logo-128.png', tag: 'dw-' + (key || title), renotify: false });
@@ -867,6 +868,26 @@ document.addEventListener('change', (e) => {
 document.querySelectorAll('[data-auto-left]').forEach((b) => { let s = +b.dataset.autoLeft;
   const tk = setInterval(() => { s--; if (s <= 0) { clearInterval(tk); b.textContent = 'now'; setTimeout(() => location.reload(), 4000); return; } b.textContent = 'in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000); });
 
+// Desktop/phone notifications through web push: they arrive even when the app's tab is closed
+window.dwPush = async (ask) => {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (ask && Notification.permission === 'default') { if (await Notification.requestPermission() !== 'granted') return 'denied'; }
+  if (Notification.permission !== 'granted') return Notification.permission;
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const key = (await fetch(DW.base + '/api.php?a=push_key', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'csrf=' + encodeURIComponent(DW.csrf) }).then((r) => r.json())).key;
+    if (!key) return 'nokey';
+    const p = '='.repeat((4 - key.length % 4) % 4), raw = atob((key + p).replace(/-/g, '+').replace(/_/g, '/'));
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))) });
+    const ua = navigator.userAgent, os = /android/i.test(ua) ? 'Android' : /iphone|ipad/i.test(ua) ? 'iPhone' : /mac/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : 'Computer', br = /edg\//i.test(ua) ? 'Edge' : /chrome/i.test(ua) ? 'Chrome' : /firefox/i.test(ua) ? 'Firefox' : 'Browser';
+    await fetch(DW.base + '/api.php?a=push_sub', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf: DW.csrf, sub: JSON.stringify(sub), device: os + ' · ' + br }) });
+  }
+  window.dwPushOn = true;
+  return 'on';
+};
+// Already allowed before? Make sure this browser is subscribed, quietly.
+if (DW.csrf && document.querySelector('.side') && 'Notification' in window && Notification.permission === 'granted') window.dwPush(false).catch(() => {});
 // Ask once to turn on desktop notifications (browsers only allow asking after a click)
 (() => {
   const b = document.getElementById('notifAsk');
@@ -875,8 +896,10 @@ document.querySelectorAll('[data-auto-left]').forEach((b) => { let s = +b.datase
   if (Notification.permission === 'default' && !later) b.hidden = false;
   if (Notification.permission === 'denied') { const h = document.getElementById('notifBlocked'); if (h) h.hidden = false; }
   b.querySelector('[data-on]').addEventListener('click', async () => {
-    const r = await Notification.requestPermission(); b.hidden = true;
-    if (r === 'granted') new Notification('Desktop notifications are on', { body: 'You\'ll see new jobs, approvals and changes here, even when the app is in another tab.', icon: DW.base + '/assets/logo-128.png' });
+    b.hidden = true;
+    let r = 'error'; try { r = await window.dwPush(true); } catch (e) { /* fall back below */ }
+    if (r === 'on') { fetch(DW.base + '/api.php?a=push_test', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'csrf=' + encodeURIComponent(DW.csrf) }).catch(() => {}); }
+    else if (Notification.permission === 'granted') new Notification('Desktop notifications are on', { body: 'You\'ll see new jobs, approvals and changes while the app is open.', icon: DW.base + '/assets/logo-128.png' });
   });
   b.querySelector('[data-later]').addEventListener('click', () => { b.hidden = true; try { localStorage.setItem('dwNotifLater', Date.now() + 3 * 86400000); } catch (e) { /* ignore */ } });
 })();
