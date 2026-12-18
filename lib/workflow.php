@@ -1498,7 +1498,7 @@ function who_owns(array $t): string {
 // The manager assigned to a brand (cached per request).
 function brand_manager_id(int $brandId): int {
     static $m = null;
-    if ($m === null) $m = array_map('intval', array_column(rows('SELECT id, manager_id FROM brands WHERE manager_id IS NOT NULL'), 'manager_id', 'id'));
+    if ($m === null) $m = array_map('intval', array_column(rows('SELECT b.id, b.manager_id FROM brands b JOIN users mu ON mu.id = b.manager_id AND mu.active = 1'), 'manager_id', 'id'));
     return $m[$brandId] ?? 0;
 }
 function brand_manager_name(int $brandId): string {
