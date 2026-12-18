@@ -118,7 +118,7 @@ function page_end(): void {
     ?>
   </main>
 <?php if ($u): ?></div><?php endif; ?>
-<script>window.DW = <?= json_encode(['csrf' => csrf_token(), 'base' => rtrim((string)cfg('app_url'), '/')]) ?>;</script>
+<script>window.DW = <?= json_encode(['csrf' => csrf_token(), 'base' => rtrim((string)cfg('app_url'), '/'), 'uid' => (int)(me()['id'] ?? 0)]) ?>;</script>
 <?php if ($u): $anns = pending_announcements($u); ?>
 <div class="ann-modal" id="annModal"<?= $anns ? '' : ' hidden' ?> role="dialog" aria-modal="true" aria-labelledby="annTitle">
   <div class="ann-box">

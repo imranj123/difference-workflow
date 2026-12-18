@@ -880,8 +880,13 @@ window.dwPush = async (ask) => {
     if (!key) return 'nokey';
     const p = '='.repeat((4 - key.length % 4) % 4), raw = atob((key + p).replace(/-/g, '+').replace(/_/g, '/'));
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))) });
+  }
+  // Always tell the server this browser belongs to whoever is signed in now (it may have been someone else's before)
+  let sent = ''; try { sent = sessionStorage.getItem('dwPushFor') || ''; } catch (e) { /* ignore */ }
+  if (sent !== String(DW.uid || '') + sub.endpoint.slice(-24)) {
     const ua = navigator.userAgent, os = /android/i.test(ua) ? 'Android' : /iphone|ipad/i.test(ua) ? 'iPhone' : /mac/i.test(ua) ? 'Mac' : /windows/i.test(ua) ? 'Windows' : 'Computer', br = /edg\//i.test(ua) ? 'Edge' : /chrome/i.test(ua) ? 'Chrome' : /firefox/i.test(ua) ? 'Firefox' : 'Browser';
     await fetch(DW.base + '/api.php?a=push_sub', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ csrf: DW.csrf, sub: JSON.stringify(sub), device: os + ' · ' + br }) });
+    try { sessionStorage.setItem('dwPushFor', String(DW.uid || '') + sub.endpoint.slice(-24)); } catch (e) { /* ignore */ }
   }
   window.dwPushOn = true;
   return 'on';
