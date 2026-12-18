@@ -130,6 +130,7 @@ function page_end(): void {
   </div>
 </div>
 <?php endif; ?>
+<div class="notif-ask" id="notifAsk" hidden role="dialog" aria-label="Desktop notifications"><b>Get desktop notifications?</b><p>See new jobs, approvals and client changes as a pop-up on your computer, even when the app is in another tab.</p><div class="actions"><button type="button" class="btn pri sm" data-on>Turn on</button><button type="button" class="btn sm" data-later>Not now</button></div></div>
 <div class="popup" id="popup" hidden role="alert"><button type="button" class="icon-btn pop-x" aria-label="Close">&times;</button><b id="popTitle"></b><div id="popText"></div><a class="btn pri sm" id="popGo" href="#">Open</a></div>
 <script src="<?= h(asset('slider.js')) ?>"></script>
 <script src="<?= h(asset('app.js')) ?>"></script>

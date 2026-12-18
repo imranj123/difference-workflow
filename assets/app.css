@@ -2258,3 +2258,9 @@ body.mb-full{overflow:hidden}
 .auto-sub{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:12px;background:#EEF4FF;color:#1E3A8A;font-size:14.5px}
 .auto-sub span{display:inline-flex;align-items:center;gap:6px}
 .submit-dlg .auto-note{background:#EEF4FF;color:#1E3A8A;border-radius:10px;padding:8px 12px}
+
+/* Ask to turn on desktop notifications */
+.notif-ask{position:fixed;right:20px;bottom:20px;z-index:70;max-width:360px;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(20,40,30,.18);padding:16px 18px;display:grid;gap:8px;border-top:4px solid var(--pri)}
+.notif-ask b{font-size:16px}
+.notif-ask p{margin:0;font-size:14px;color:#475569}
+.notif-ask .actions{display:flex;gap:8px;margin-top:4px}

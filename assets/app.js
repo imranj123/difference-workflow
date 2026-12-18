@@ -246,12 +246,22 @@
     let seen = new Set();
     try { seen = new Set(JSON.parse(sessionStorage.getItem('dwSeen') || '[]')); } catch (e) { /* private mode */ }
     const remember = () => { try { sessionStorage.setItem('dwSeen', JSON.stringify([...seen])); } catch (e) { /* ignore */ } };
+    // Desktop pop-up (Chrome/Edge/Firefox) when the app is in another tab or behind other windows
+    const deskNote = (title, body, url, key) => {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      if (!document.hidden && document.hasFocus()) return;
+      try {
+        const n = new Notification(title, { body: String(body).slice(0, 220), icon: DW.base + '/assets/logo-128.png', tag: 'dw-' + (key || title), renotify: false });
+        n.onclick = () => { window.focus(); if (url) location.href = url; n.close(); };
+      } catch (e) { /* some browsers only allow it from a service worker */ }
+    };
     const showPop = (title, text, url, noticeId, label) => {
       if (!pop) return;
       $('#popTitle').textContent = title; const pt = $('#popText'); pt.textContent = '';
       if (Array.isArray(text)) { const ul = document.createElement('ul'); ul.className = 'bul-list'; text.forEach((s) => { const li = document.createElement('li'); if (Array.isArray(s)) { const tag = document.createElement('span'); tag.className = 'n-tag t-' + s[1]; tag.textContent = s[0]; li.appendChild(tag); li.appendChild(document.createTextNode(s[2])); } else li.textContent = s; ul.appendChild(li); }); pt.appendChild(ul); }
       else { const p = document.createElement('p'); if (label) { const tag = document.createElement('span'); tag.className = 'n-tag t-' + label[1]; tag.textContent = label[0]; p.appendChild(tag); } p.appendChild(document.createTextNode(text)); pt.appendChild(p); } $('#popGo').href = url;
       pop.dataset.notice = noticeId || '';
+      deskNote(title, Array.isArray(text) ? text.map((s) => Array.isArray(s) ? s[0] + ': ' + s[2] : s).join('\n') : (label ? label[0] + ' · ' : '') + text, url, noticeId);
       pop.hidden = false; pop.classList.remove('in'); void pop.offsetWidth; pop.classList.add('in');
     };
     const noticeDone = () => { if (pop.dataset.notice) { api('notice_seen', { id: pop.dataset.notice }).catch(() => {}); pop.dataset.notice = ''; } };
@@ -856,3 +866,17 @@ document.addEventListener('change', (e) => {
 // Countdown on the "submits automatically" note
 document.querySelectorAll('[data-auto-left]').forEach((b) => { let s = +b.dataset.autoLeft;
   const tk = setInterval(() => { s--; if (s <= 0) { clearInterval(tk); b.textContent = 'now'; setTimeout(() => location.reload(), 4000); return; } b.textContent = 'in ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000); });
+
+// Ask once to turn on desktop notifications (browsers only allow asking after a click)
+(() => {
+  const b = document.getElementById('notifAsk');
+  if (!b || !('Notification' in window)) return;
+  let later = false; try { later = localStorage.getItem('dwNotifLater') > Date.now(); } catch (e) { /* ignore */ }
+  if (Notification.permission === 'default' && !later) b.hidden = false;
+  if (Notification.permission === 'denied') { const h = document.getElementById('notifBlocked'); if (h) h.hidden = false; }
+  b.querySelector('[data-on]').addEventListener('click', async () => {
+    const r = await Notification.requestPermission(); b.hidden = true;
+    if (r === 'granted') new Notification('Desktop notifications are on', { body: 'You\'ll see new jobs, approvals and changes here, even when the app is in another tab.', icon: DW.base + '/assets/logo-128.png' });
+  });
+  b.querySelector('[data-later]').addEventListener('click', () => { b.hidden = true; try { localStorage.setItem('dwNotifLater', Date.now() + 3 * 86400000); } catch (e) { /* ignore */ } });
+})();
